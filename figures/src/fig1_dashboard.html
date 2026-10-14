@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>그림 1 메인 대시보드</title>
+<link rel="stylesheet" href="dashboard.css">
+<style>
+  html, body { width: 1000px; height: 378px; overflow: hidden; }
+  .grid { grid-template-columns: 1fr 1fr 1fr; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <span>PERSONAL WORK ASSISTANT</span>
+    <span class="badge good">통합 상태 · 정상</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h4>Environment</h4>
+      <div class="row"><span class="k">온도</span><span class="v">25.4 °C<span class="ok">적정</span></span></div>
+      <div class="row"><span class="k">습도</span><span class="v">52 %<span class="ok">적정</span></span></div>
+      <div class="row"><span class="k">CO2</span><span class="v">980 ppm<span class="ok">정상</span></span></div>
+      <div class="row"><span class="k">조도</span><span class="v">420 lux<span class="ok">적정</span></span></div>
+    </div>
+
+    <div class="card">
+      <h4>Posture</h4>
+      <div class="state good">● GOOD</div>
+      <div class="row"><span class="k">화면 접근도</span><span class="v">103 %<span class="ok">정상</span></span></div>
+      <div class="row"><span class="k">고개 숙임 각도</span><span class="v">6°<span class="ok">정상</span></span></div>
+      <div class="row"><span class="k">나쁜 자세 누적</span><span class="v">2분</span></div>
+    </div>
+
+    <div class="card">
+      <h4>Work Time</h4>
+      <div class="timer">01:23:15</div>
+      <div class="cap">현재 세션 경과 시간</div>
+    </div>
+  </div>
+
+  <div class="advice">
+    <h4>현재 권고</h4>
+    <p>현재 환경과 자세 모두 양호합니다. 이대로 작업을 이어가세요.</p>
+  </div>
+</body>
+</html>
