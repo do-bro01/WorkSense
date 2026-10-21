@@ -102,8 +102,8 @@
     <p>React + Vite<br>상태 · 추세 · 행동 권고</p>
   </div>
   <div class="box opt" style="left:1135px; top:480px; width:215px; height:100px;">
-    <h3>LLM (선택)</h3>
-    <p>세션 종료 리포트 요약</p>
+    <h3>챗봇 (향후 확장)</h3>
+    <p>로컬 LLM · 사용자 요청 처리</p>
   </div>
 
   <svg width="1400" height="720" viewBox="0 0 1400 720">
@@ -136,10 +136,8 @@
       <path d="M1080,305 L1133,305" marker-end="url(#arw)"/>
     </g>
     <g fill="none" stroke="#3d5a75" stroke-width="2" stroke-dasharray="7 5">
-      <!-- Context → LLM (세션 종료 시) -->
-      <path d="M980,420 L980,530 L1133,530" marker-end="url(#arw)"/>
-      <!-- LLM → Dashboard -->
-      <path d="M1242,480 L1242,357" marker-end="url(#arw)"/>
+      <!-- 챗봇 ↔ Dashboard (향후 확장) -->
+      <path d="M1242,480 L1242,357" marker-start="url(#arw)" marker-end="url(#arw)"/>
     </g>
     <g fill="none" stroke="#d97a1f" stroke-width="2" stroke-dasharray="7 5">
       <!-- 개입 로그: Context → SQLite -->
@@ -150,7 +148,7 @@
   <div class="tag" style="left:360px; top:116px;">Wi-Fi / HTTP</div>
   <div class="tag" style="left:236px; top:452px;">영상 프레임</div>
   <div class="tag" style="left:572px; top:500px; background:transparent;">특징값·상태만 전달<br>(원본 영상 폐기)</div>
-  <div class="tag" style="left:985px; top:500px;">세션 종료 시</div>
+  <div class="tag" style="left:1250px; top:408px; background:transparent;">사용자 요청</div>
   <div class="tag" style="left:735px; top:462px; color:#c26a14;">권고 · 사용자 반응 · 결과 기록</div>
 </body>
 </html>
