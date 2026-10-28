@@ -15,16 +15,21 @@ from backend.app.api.routes import router
 from backend.app.config import (
     DEFAULT_ENVIRONMENT_CONFIG,
     DEFAULT_POSTURE_CONFIG,
+    DEFAULT_SESSION_CONFIG,
     db_path_from_env,
     load_environment_rules,
     load_posture_rule,
+    load_session_rule,
 )
 from backend.app.database.db import Database
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
+from backend.app.services.session import SessionMonitor
 
 # 서버를 다시 켰을 때 상태 복원에 쓰는 기록 길이
-REPLAY_WINDOW = timedelta(minutes=30)
+ENVIRONMENT_REPLAY = timedelta(minutes=30)
+# 세션은 몇 시간 이어질 수 있어서 자세 기록은 더 길게 재생한다
+POSTURE_REPLAY = timedelta(hours=12)
 
 
 def utc_now() -> datetime:
@@ -35,6 +40,7 @@ def create_app(
     db_path: Path | str | None = None,
     environment_config: Path = DEFAULT_ENVIRONMENT_CONFIG,
     posture_config: Path = DEFAULT_POSTURE_CONFIG,
+    session_config: Path = DEFAULT_SESSION_CONFIG,
     clock: Callable[[], datetime] = utc_now,
 ) -> FastAPI:
     app = FastAPI(
@@ -43,15 +49,20 @@ def create_app(
         description="ESP32 센서와 자세 분석 결과를 받아 현재 작업 상황과 권고를 제공한다.",
     )
     db = Database(db_path if db_path is not None else db_path_from_env())
-    since = clock() - REPLAY_WINDOW
+    now = clock()
     environment = EnvironmentMonitor(load_environment_rules(environment_config))
-    environment.replay(db.sensors_since(since))
+    environment.replay(db.sensors_since(now - ENVIRONMENT_REPLAY))
     posture = PostureMonitor(*load_posture_rule(posture_config))
-    posture.replay(db.postures_since(since))
+    session = SessionMonitor(load_session_rule(session_config), db)
+    for sample in db.postures_since(now - POSTURE_REPLAY):
+        state, bad = posture.update(sample)
+        session.update(sample, state, bad)
+    session.close_if_idle(now)
 
     app.state.db = db
     app.state.environment = environment
     app.state.posture = posture
+    app.state.session = session
     app.state.clock = clock
     app.include_router(router)
     return app

@@ -56,7 +56,6 @@ class PostureTracker:
     state: str = "unknown"
     since: datetime | None = None  # 현재 상태가 된 시각
     last_at: datetime | None = None
-    bad_seconds: float = 0.0  # 나쁜 자세로 보낸 누적 시간
     _bad_since: datetime | None = field(default=None, repr=False)  # 이어지고 있는 나쁜 자세의 시작
     _good_since: datetime | None = field(default=None, repr=False)  # 나쁜 자세 중 바른 자세가 시작된 시각
     _last_bad: bool | None = field(default=None, repr=False)
@@ -69,8 +68,6 @@ class PostureTracker:
         gap = (at - self.last_at).total_seconds() if self.last_at else None
         bad = is_bad_sample(sample, self.rule.classify)
 
-        if bad is not None and gap is not None and self._last_bad and gap <= self.rule.max_gap_sec:
-            self.bad_seconds += gap
         self.last_at = at
 
         if sample.status is PostureStatus.no_person:

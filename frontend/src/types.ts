@@ -35,6 +35,14 @@ export interface SessionView {
   active: boolean
   started_at: string | null
   work_minutes: number
+  sitting_minutes: number
+  on_break: boolean
+  break_count: number
+  warning_posture_minutes: number
+  bad_posture_minutes: number
+  avg_co2_ppm: number | null
+  max_co2_ppm: number | null
+  avg_temperature_c: number | null
 }
 
 export interface Issue {

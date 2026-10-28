@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from backend.app.analysis.posture import PostureRule, PostureTracker
+from backend.app.analysis.posture import PostureRule, PostureTracker, is_bad_sample
 from backend.app.schemas import PostureSampleIn
 
 
@@ -11,13 +11,10 @@ class PostureMonitor:
         self.tracker = PostureTracker(rule)
         self.stale_sec = stale_sec
 
-    def update(self, sample: PostureSampleIn) -> None:
+    def update(self, sample: PostureSampleIn) -> tuple[str, bool | None]:
+        """샘플을 반영하고 (갱신된 자세 상태, 이 샘플이 나쁜 자세인지)를 돌려준다."""
         self.tracker.update(sample)
-
-    def replay(self, history: list[PostureSampleIn]) -> None:
-        """서버를 다시 켰을 때 최근 기록으로 상태를 복원한다."""
-        for sample in history:
-            self.update(sample)
+        return self.tracker.state, is_bad_sample(sample, self.tracker.rule.classify)
 
     def is_stale(self, now: datetime) -> bool:
         last = self.tracker.last_at
@@ -28,7 +25,3 @@ class PostureMonitor:
 
     def since(self, now: datetime) -> datetime | None:
         return None if self.is_stale(now) else self.tracker.since
-
-    @property
-    def bad_minutes(self) -> float:
-        return round(self.tracker.bad_seconds / 60, 1)

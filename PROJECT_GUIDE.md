@@ -220,6 +220,21 @@
 - 저장하는 것은 상대 특징값, 분류 확률, 한 번의 분류 결과뿐이다.
 - 테스트용으로는 **영상 대신 특징값 시퀀스(JSON)**를 기록한다.
 
+### 작업 세션
+
+`backend/app/analysis/session.py`가 자세 샘플만으로 자리에 있는지 판단한다. 기준은 `backend/config/session.yaml`에 있다.
+
+| 상황 | 처리 |
+| --- | --- |
+| 사람이 감지됨 | 세션이 없으면 시작 |
+| 회의·일시정지·카메라 없음 | 자리에 있는 것으로 보고 작업 시간을 계속 센다 |
+| 사람 없음 2분 미만 | 작업 시간에 포함 |
+| 사람 없음 2분 이상 | 휴식. 휴식 시간은 작업 시간에서 빼고, 돌아오면 연속 착석 시간을 0부터 센다 |
+| 사람 없음 30분 이상 | 세션 종료, `work_sessions`에 통계 저장 |
+| 샘플이 끊김 (노트북 잠자기 등) | 끊긴 시간을 자리 비움으로 본다 |
+
+Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간**(`sitting_minutes`)으로 판단한다.
+
 ---
 
 ## 8. Context Engine
@@ -290,13 +305,13 @@
 | `sensor_readings` | id, received_at, device_id, co2_ppm, temperature_c, humidity_pct, illuminance_lux, uptime_ms | 구현 |
 | `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
 | `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, neck, head_pitch_deg, shoulder_height, shoulder_tilt_deg | 구현 |
-| `work_sessions` | id, start_time, end_time, total_work_min, bad_posture_min, warning_posture_min, avg_co2, max_co2, avg_temperature | 예정 |
+| `work_sessions` | id, started_at, ended_at, work_minutes, break_count, warning_posture_minutes, bad_posture_minutes, bad_sample_minutes, avg_co2_ppm, max_co2_ppm, avg_temperature_c | 구현 |
 | `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min | 예정 |
 | `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name | 예정 (P1) |
 
 - 구현은 `backend/app/database/db.py`(표준 `sqlite3`)에 있다. 파일 위치는 기본 `data/worksense.db`이고 `WORKSENSE_DB_PATH`로 바꾼다.
 - 시각은 UTC ISO 8601 문자열로 저장한다.
-- 서버를 다시 켜면 최근 30분 센서 기록을 재생해 환경 상태를 복원한다.
+- 서버를 다시 켜면 최근 30분 센서 기록으로 환경 상태를, 최근 12시간 자세 기록으로 자세 상태와 작업 세션을 복원한다. 복원 중 끝난 세션은 시작 시각이 같으면 다시 저장하지 않는다.
 - 자세 데이터는 초당 1~2회로 저장한다. 30fps 그대로 저장하지 않는다.
 - 필요성이 확인되기 전까지 테이블을 더 나누지 않는다.
 
@@ -310,6 +325,7 @@
 | GET | `/api/environment/current`, `/api/environment/history` | 환경 현재값, 이력 |
 | GET | `/api/posture/current`, `/api/posture/history` | 자세 현재값, 이력 |
 | GET | `/api/context/current` | 현재 통합 상태와 권고 |
+| GET | `/api/sessions` | 끝난 작업 세션 목록 |
 | GET/POST | `/api/interventions` | 개입 로그 조회, 사용자 반응 기록 |
 | GET | `/api/outdoor/current` | 최근 바깥 공기 정보 |
 | GET/PUT | `/api/settings/location` | 지역 설정 (격자 좌표, 측정소 저장) |

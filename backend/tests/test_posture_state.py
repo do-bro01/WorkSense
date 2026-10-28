@@ -157,13 +157,7 @@ def test_out_of_order_sample_is_ignored():
     assert tr.last_at == T0 + timedelta(seconds=10)
 
 
-# ---------- 누적 시간 ----------
-
-
-def test_bad_seconds_accumulate_only_while_bad():
-    samples = [s(0)] + [s(t, "bad") for t in range(1, 61)] + [s(t) for t in range(61, 80)]
-    tr = run(samples)
-    assert 59 <= tr.bad_seconds <= 61
+# ---------- 상태 시각 ----------
 
 
 def test_state_since_marks_last_change():

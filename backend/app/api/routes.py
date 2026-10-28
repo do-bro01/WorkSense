@@ -15,10 +15,12 @@ from backend.app.schemas import (
     PostureStatus,
     PostureView,
     SensorReadingIn,
+    SessionRecord,
     SessionView,
 )
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
+from backend.app.services.session import SessionMonitor
 
 router = APIRouter(prefix="/api")
 
@@ -35,6 +37,10 @@ def _env(request: Request) -> EnvironmentMonitor:
 
 def _posture(request: Request) -> PostureMonitor:
     return request.app.state.posture
+
+
+def _session(request: Request) -> SessionMonitor:
+    return request.app.state.session
 
 
 def _now(request: Request) -> datetime:
@@ -67,7 +73,8 @@ def receive_sensors(reading: SensorReadingIn, request: Request) -> dict:
 def receive_posture(sample: PostureSampleIn, request: Request) -> dict:
     db = _db(request)
     db.insert_posture(sample, _now(request))
-    _posture(request).update(sample)
+    state, bad = _posture(request).update(sample)
+    _session(request).update(sample, state, bad)
     # 자세 분석 프로세스는 이 번호가 자기가 쓰는 기준값 번호와 다르면 기준값을 다시 받는다.
     latest = db.latest_calibration()
     return {"received_at": _now(request), "latest_calibration_id": latest.id if latest else None}
@@ -106,10 +113,20 @@ def posture_history(
     return _db(request).postures_since(_now(request) - timedelta(minutes=minutes))
 
 
+@router.get("/sessions")
+def recent_sessions(request: Request, limit: int = Query(20, ge=1, le=200)) -> list[SessionRecord]:
+    """끝난 세션 목록, 최근 것부터."""
+    _session(request).close_if_idle(_now(request))
+    return _db(request).recent_sessions(limit)
+
+
 @router.get("/context/current")
 def current_context(request: Request) -> ContextOut:
-    # 세션, 이슈, 권고는 해당 모듈을 만들면서 채운다.
+    # 이슈와 권고는 Context Engine을 만들면서 채운다.
     db, env, pm, now = _db(request), _env(request), _posture(request), _now(request)
+    sm = _session(request)
+    sm.close_if_idle(now)
+    snap, stats = sm.view(now)
 
     latest = db.latest_sensor()
     received_at, sensor = latest if latest else (None, None)
@@ -130,7 +147,7 @@ def current_context(request: Request) -> ContextOut:
         updated_at=sample.captured_at if sample else None,
         state=pm.state(now),
         since=pm.since(now),
-        bad_minutes=pm.bad_minutes,
+        bad_minutes=snap.bad_sample_minutes,
         features=sample.features if sample else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
@@ -143,6 +160,16 @@ def current_context(request: Request) -> ContextOut:
         generated_at=now,
         environment=environment,
         posture=posture,
-        session=SessionView(),
+        session=SessionView(
+            active=snap.active,
+            started_at=snap.started_at,
+            work_minutes=snap.work_minutes,
+            sitting_minutes=snap.sitting_minutes,
+            on_break=snap.on_break,
+            break_count=snap.break_count,
+            warning_posture_minutes=snap.warning_posture_minutes,
+            bad_posture_minutes=snap.bad_posture_minutes,
+            **stats,
+        ),
         mode=mode,
     )

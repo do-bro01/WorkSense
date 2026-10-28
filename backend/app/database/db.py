@@ -9,6 +9,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+from backend.app.analysis.session import FinishedSession
 from backend.app.schemas import (
     CalibrationBaseline,
     CalibrationIn,
@@ -16,6 +17,7 @@ from backend.app.schemas import (
     PostureFeatures,
     PostureSampleIn,
     SensorReadingIn,
+    SessionRecord,
 )
 
 SCHEMA = """
@@ -60,6 +62,20 @@ CREATE TABLE IF NOT EXISTS calibrations (
     head_pitch_deg REAL NOT NULL,
     shoulder_height REAL,
     shoulder_tilt_deg REAL
+);
+
+CREATE TABLE IF NOT EXISTS work_sessions (
+    id INTEGER PRIMARY KEY,
+    started_at TEXT NOT NULL UNIQUE,
+    ended_at TEXT NOT NULL,
+    work_minutes REAL NOT NULL,
+    break_count INTEGER NOT NULL,
+    warning_posture_minutes REAL NOT NULL,
+    bad_posture_minutes REAL NOT NULL,
+    bad_sample_minutes REAL NOT NULL,
+    avg_co2_ppm REAL,
+    max_co2_ppm INTEGER,
+    avg_temperature_c REAL
 );
 """
 
@@ -108,7 +124,7 @@ class Database:
             return cur.lastrowid
 
     def count(self, table: str) -> int:
-        if table not in ("sensor_readings", "posture_readings", "calibrations"):
+        if table not in ("sensor_readings", "posture_readings", "calibrations", "work_sessions"):
             raise ValueError(table)
         return self._query(f"SELECT COUNT(*) FROM {table}")[0][0]
 
@@ -234,3 +250,59 @@ class Database:
                 shoulder_tilt_deg=r["shoulder_tilt_deg"],
             ),
         )
+
+    # ---------- 작업 세션 ----------
+
+    def sensor_stats(self, start: datetime, end: datetime) -> dict:
+        """기간 안의 평균·최대 CO2와 평균 온도. 값이 없으면 None."""
+        row = self._query(
+            "SELECT AVG(co2_ppm), MAX(co2_ppm), AVG(temperature_c) FROM sensor_readings"
+            " WHERE received_at >= ? AND received_at <= ?",
+            (_iso(start), _iso(end)),
+        )[0]
+        avg_co2, max_co2, avg_temp = row
+        return {
+            "avg_co2_ppm": round(avg_co2) if avg_co2 is not None else None,
+            "max_co2_ppm": max_co2,
+            "avg_temperature_c": round(avg_temp, 1) if avg_temp is not None else None,
+        }
+
+    def insert_session(self, done: FinishedSession) -> None:
+        """끝난 세션을 저장한다. 같은 시작 시각의 세션이 이미 있으면 무시한다 (재시작 복원 중 중복 방지)."""
+        stats = self.sensor_stats(done.started_at, done.ended_at)
+        self._write(
+            "INSERT OR IGNORE INTO work_sessions (started_at, ended_at, work_minutes, break_count,"
+            " warning_posture_minutes, bad_posture_minutes, bad_sample_minutes, avg_co2_ppm, max_co2_ppm,"
+            " avg_temperature_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                _iso(done.started_at),
+                _iso(done.ended_at),
+                done.work_minutes,
+                done.break_count,
+                done.warning_posture_minutes,
+                done.bad_posture_minutes,
+                done.bad_sample_minutes,
+                stats["avg_co2_ppm"],
+                stats["max_co2_ppm"],
+                stats["avg_temperature_c"],
+            ),
+        )
+
+    def recent_sessions(self, limit: int) -> list[SessionRecord]:
+        rows = self._query("SELECT * FROM work_sessions ORDER BY started_at DESC LIMIT ?", (limit,))
+        return [
+            SessionRecord(
+                id=r["id"],
+                started_at=_dt(r["started_at"]),
+                ended_at=_dt(r["ended_at"]),
+                work_minutes=r["work_minutes"],
+                break_count=r["break_count"],
+                warning_posture_minutes=r["warning_posture_minutes"],
+                bad_posture_minutes=r["bad_posture_minutes"],
+                bad_sample_minutes=r["bad_sample_minutes"],
+                avg_co2_ppm=r["avg_co2_ppm"],
+                max_co2_ppm=r["max_co2_ppm"],
+                avg_temperature_c=r["avg_temperature_c"],
+            )
+            for r in rows
+        ]

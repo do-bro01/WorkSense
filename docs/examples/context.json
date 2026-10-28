@@ -26,7 +26,15 @@
   "session": {
     "active": true,
     "started_at": "2026-10-28T14:00:00+09:00",
-    "work_minutes": 112
+    "work_minutes": 112,
+    "sitting_minutes": 112,
+    "on_break": false,
+    "break_count": 0,
+    "warning_posture_minutes": 11,
+    "bad_posture_minutes": 18,
+    "avg_co2_ppm": 1120,
+    "max_co2_ppm": 1450,
+    "avg_temperature_c": 27.1
   },
   "outdoor": {
     "observed_at": "2026-10-28T15:00:00+09:00",
