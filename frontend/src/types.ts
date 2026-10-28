@@ -26,6 +26,7 @@ export interface EnvironmentView {
 export interface PostureView {
   updated_at: string | null
   state: PostureState
+  since: string | null
   bad_minutes: number
   features: PostureFeatures | null
 }

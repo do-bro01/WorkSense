@@ -30,3 +30,24 @@ def test_missing_metric_is_an_error(tmp_path):
     path.write_text("co2_ppm:\n  bands: [[normal, null]]\n  hysteresis: 0\n  sustain_sec: 0\n  ema_tau_sec: 0\n")
     with pytest.raises(ValueError):
         load_environment_rules(path)
+
+
+def test_posture_config_loads():
+    from backend.app.config import load_posture_rule
+
+    rule, stale_sec = load_posture_rule()
+    assert rule.warning_after_sec < rule.bad_after_sec
+    assert stale_sec > 0
+    assert rule.classify.bad_prob_threshold == 0.5
+
+
+def test_posture_config_rejects_warning_after_bad(tmp_path):
+    from backend.app.config import load_posture_rule
+
+    path = tmp_path / "posture.yaml"
+    path.write_text(
+        "state: {warning_after_sec: 200, bad_after_sec: 100, recover_sec: 10, max_gap_sec: 90, absent_after_sec: 10, stale_sec: 90}\n"
+        "classification: {bad_prob_threshold: 0.5, rule: {face_scale_ratio_max: 1.1, neck_ratio_min: 0.9, head_pitch_delta_deg_max: 12}}\n"
+    )
+    with pytest.raises(ValueError):
+        load_posture_rule(path)

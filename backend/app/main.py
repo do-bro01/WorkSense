@@ -12,9 +12,16 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from backend.app.api.routes import router
-from backend.app.config import DEFAULT_ENVIRONMENT_CONFIG, db_path_from_env, load_environment_rules
+from backend.app.config import (
+    DEFAULT_ENVIRONMENT_CONFIG,
+    DEFAULT_POSTURE_CONFIG,
+    db_path_from_env,
+    load_environment_rules,
+    load_posture_rule,
+)
 from backend.app.database.db import Database
 from backend.app.services.environment import EnvironmentMonitor
+from backend.app.services.posture import PostureMonitor
 
 # 서버를 다시 켰을 때 상태 복원에 쓰는 기록 길이
 REPLAY_WINDOW = timedelta(minutes=30)
@@ -27,6 +34,7 @@ def utc_now() -> datetime:
 def create_app(
     db_path: Path | str | None = None,
     environment_config: Path = DEFAULT_ENVIRONMENT_CONFIG,
+    posture_config: Path = DEFAULT_POSTURE_CONFIG,
     clock: Callable[[], datetime] = utc_now,
 ) -> FastAPI:
     app = FastAPI(
@@ -35,11 +43,15 @@ def create_app(
         description="ESP32 센서와 자세 분석 결과를 받아 현재 작업 상황과 권고를 제공한다.",
     )
     db = Database(db_path if db_path is not None else db_path_from_env())
-    monitor = EnvironmentMonitor(load_environment_rules(environment_config))
-    monitor.replay(db.sensors_since(clock() - REPLAY_WINDOW))
+    since = clock() - REPLAY_WINDOW
+    environment = EnvironmentMonitor(load_environment_rules(environment_config))
+    environment.replay(db.sensors_since(since))
+    posture = PostureMonitor(*load_posture_rule(posture_config))
+    posture.replay(db.postures_since(since))
 
     app.state.db = db
-    app.state.environment = monitor
+    app.state.environment = environment
+    app.state.posture = posture
     app.state.clock = clock
     app.include_router(router)
     return app

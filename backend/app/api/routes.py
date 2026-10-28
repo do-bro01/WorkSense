@@ -18,6 +18,7 @@ from backend.app.schemas import (
     SessionView,
 )
 from backend.app.services.environment import EnvironmentMonitor
+from backend.app.services.posture import PostureMonitor
 
 router = APIRouter(prefix="/api")
 
@@ -30,6 +31,10 @@ def _db(request: Request) -> Database:
 
 def _env(request: Request) -> EnvironmentMonitor:
     return request.app.state.environment
+
+
+def _posture(request: Request) -> PostureMonitor:
+    return request.app.state.posture
 
 
 def _now(request: Request) -> datetime:
@@ -62,6 +67,7 @@ def receive_sensors(reading: SensorReadingIn, request: Request) -> dict:
 def receive_posture(sample: PostureSampleIn, request: Request) -> dict:
     db = _db(request)
     db.insert_posture(sample, _now(request))
+    _posture(request).update(sample)
     # 자세 분석 프로세스는 이 번호가 자기가 쓰는 기준값 번호와 다르면 기준값을 다시 받는다.
     latest = db.latest_calibration()
     return {"received_at": _now(request), "latest_calibration_id": latest.id if latest else None}
@@ -102,8 +108,8 @@ def posture_history(
 
 @router.get("/context/current")
 def current_context(request: Request) -> ContextOut:
-    # 환경 상태는 판정 모듈이 채운다. 자세 상태, 세션, 권고는 해당 모듈을 만들면서 채운다.
-    db, env = _db(request), _env(request)
+    # 세션, 이슈, 권고는 해당 모듈을 만들면서 채운다.
+    db, env, pm, now = _db(request), _env(request), _posture(request), _now(request)
 
     latest = db.latest_sensor()
     received_at, sensor = latest if latest else (None, None)
@@ -122,6 +128,9 @@ def current_context(request: Request) -> ContextOut:
     sample = db.latest_posture()
     posture = PostureView(
         updated_at=sample.captured_at if sample else None,
+        state=pm.state(now),
+        since=pm.since(now),
+        bad_minutes=pm.bad_minutes,
         features=sample.features if sample else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
@@ -131,7 +140,7 @@ def current_context(request: Request) -> ContextOut:
         mode = ModeView(paused=True, pause_reason=PauseReason.camera_unavailable, camera_mode=sample.camera_mode)
 
     return ContextOut(
-        generated_at=_now(request),
+        generated_at=now,
         environment=environment,
         posture=posture,
         session=SessionView(),
