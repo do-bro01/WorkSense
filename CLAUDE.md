@@ -52,6 +52,24 @@ nvm use 24
 
 nvm 대신 fnm을 쓰면 저장소 폴더에서 `fnm use`만으로 `.nvmrc`의 버전을 맞출 수 있다.
 
+## 스킬과 플러그인
+
+`.claude/settings.json`에 프로젝트 플러그인으로 **Superpowers**(claude-plugins-official)가 켜져 있다. `.claude/skills/`에는 Anthropic 공식 저장소(anthropics/skills, Apache 2.0)에서 가져온 **webapp-testing**과 **frontend-design**이 있다.
+
+| 작업 | 규칙 |
+| --- | --- |
+| 새 기능 (서버 API, 자세 분석, Context Engine 등) | brainstorming → writing-plans로 계획을 세우고 사용자 승인 후 시작한다 |
+| 오타, 문서 수정, 작은 수정 | 계획 단계 없이 바로 수정한다 |
+| Context Engine, 환경 판정 같은 순수 로직 | test-driven-development로 테스트를 먼저 쓴다 |
+| ESP32 펌웨어, 카메라 연결 | TDD를 고집하지 않는다. 실제 장치에서 동작을 확인한다 |
+| 원인을 모르는 버그 (특히 하드웨어) | systematic-debugging으로 계층을 나눠 원인을 찾는다 |
+| 완료 보고 전 | verification-before-completion으로 실제 동작을 확인한다 |
+| 대시보드 화면 | frontend-design은 참고만 한다. 화려함보다 상태를 한눈에 읽을 수 있는 것이 우선이다. 완성 후 webapp-testing으로 확인한다 |
+
+- 서브에이전트를 여러 개 띄우는 방식(subagent-driven-development, dispatching-parallel-agents)은 토큰을 많이 쓰므로, 큰 기능에만 쓰고 쓰기 전에 사용자에게 묻는다.
+- webapp-testing은 Playwright가 필요하다. 쓰게 되면 `uv add --dev playwright`로 추가한다.
+- 출처를 확인하지 않은 스킬이나 플러그인은 추가하지 않는다. 추가하기 전에 내용을 읽고 사용자에게 묻는다.
+
 ## 작업 규칙 요약
 
 - 코드는 macOS와 Windows 둘 다에서 동작해야 한다. 경로는 `pathlib`로 다루고, OS 전용 기능은 한 모듈에 감싼다.
