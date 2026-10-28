@@ -171,3 +171,74 @@ def test_posture_state_restored_after_restart(db_path, clock):
         post_posture(first, clock, BAD_F)
     second = TestClient(create_app(db_path=db_path, clock=clock))
     assert second.get("/api/context/current").json()["posture"]["state"] == "warning"
+
+
+# ---------- 작업 세션 ----------
+
+
+def post_absent(client, clock):
+    payload = {"captured_at": clock().isoformat(), "status": "no_person", "camera_mode": "continuous"}
+    assert client.post("/api/posture", json=payload).status_code == 202
+
+
+def sit(client, clock, seconds, step=5, features=GOOD_F):
+    for _ in range(int(seconds // step)):
+        clock.advance(step)
+        post_posture(client, clock, features)
+
+
+def away(client, clock, seconds, step=5):
+    for _ in range(int(seconds // step)):
+        clock.advance(step)
+        post_absent(client, clock)
+
+
+def test_session_appears_in_context(client, clock):
+    post_posture(client, clock, GOOD_F)
+    sit(client, clock, 600)
+    session = client.get("/api/context/current").json()["session"]
+    assert session["active"] is True
+    assert session["work_minutes"] == 10
+    assert session["sitting_minutes"] == 10
+    assert session["on_break"] is False
+
+
+def test_break_resets_sitting_time(client, clock):
+    post_posture(client, clock, GOOD_F)
+    sit(client, clock, 600)
+    away(client, clock, 300)
+    assert client.get("/api/context/current").json()["session"]["on_break"] is True
+    sit(client, clock, 300)
+    session = client.get("/api/context/current").json()["session"]
+    assert session["break_count"] == 1
+    assert session["sitting_minutes"] == 4.9  # 돌아온 첫 샘플(휴식 끝 5초 뒤)부터 센다
+
+
+def test_finished_session_is_saved_with_sensor_stats(client, clock):
+    client.post("/api/sensors", json=sensor(co2=800))
+    post_posture(client, clock, GOOD_F)
+    for co2 in (900, 1000):
+        sit(client, clock, 300)
+        client.post("/api/sensors", json=sensor(co2=co2))
+    clock.advance(1900)  # 샘플 없이 30분 넘게 지남
+    assert client.get("/api/context/current").json()["session"]["active"] is False
+    sessions = client.get("/api/sessions").json()
+    assert len(sessions) == 1
+    assert sessions[0]["work_minutes"] == 10
+    assert sessions[0]["avg_co2_ppm"] == 900
+    assert sessions[0]["max_co2_ppm"] == 1000
+
+
+def test_long_session_survives_restart_without_duplicates(db_path, clock):
+    first = TestClient(create_app(db_path=db_path, clock=clock))
+    post_posture(first, clock, GOOD_F)
+    sit(first, clock, 45 * 60, step=10)  # 45분: 환경 재생 범위(30분)보다 길다
+    second = TestClient(create_app(db_path=db_path, clock=clock))
+    session = second.get("/api/context/current").json()["session"]
+    assert session["active"] is True
+    assert session["work_minutes"] == 45
+
+    away(second, clock, 1900, step=30)  # 30분 넘게 자리 비움 → 세션 종료
+    assert len(second.get("/api/sessions").json()) == 1
+    third = TestClient(create_app(db_path=db_path, clock=clock))  # 재생 중 같은 세션이 다시 끝나도
+    assert len(third.get("/api/sessions").json()) == 1

@@ -198,7 +198,15 @@ class PostureView(_Strict):
 class SessionView(_Strict):
     active: bool = False
     started_at: AwareDatetime | None = None
-    work_minutes: float = 0
+    work_minutes: float = Field(default=0, description="세션 작업 시간 (휴식 제외)")
+    sitting_minutes: float = Field(default=0, description="마지막 휴식 이후 연속 착석 시간")
+    on_break: bool = False
+    break_count: int = 0
+    warning_posture_minutes: float = 0
+    bad_posture_minutes: float = 0
+    avg_co2_ppm: float | None = None
+    max_co2_ppm: int | None = None
+    avg_temperature_c: float | None = None
 
 
 class OutdoorView(_Strict):
@@ -253,3 +261,21 @@ class EnvironmentPoint(_Strict):
     temperature_c: float | None = None
     humidity_pct: float | None = None
     illuminance_lux: float | None = None
+
+
+
+# ---------- 서버 → 대시보드: GET /api/sessions ----------
+
+
+class SessionRecord(_Strict):
+    id: int
+    started_at: AwareDatetime
+    ended_at: AwareDatetime
+    work_minutes: float
+    break_count: int
+    warning_posture_minutes: float
+    bad_posture_minutes: float
+    bad_sample_minutes: float
+    avg_co2_ppm: float | None = None
+    max_co2_ppm: int | None = None
+    avg_temperature_c: float | None = None

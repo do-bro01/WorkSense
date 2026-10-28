@@ -51,3 +51,15 @@ def test_posture_config_rejects_warning_after_bad(tmp_path):
     )
     with pytest.raises(ValueError):
         load_posture_rule(path)
+
+
+def test_session_config_loads_and_validates(tmp_path):
+    from backend.app.config import load_session_rule
+
+    rule = load_session_rule()
+    assert rule.break_after_sec < rule.end_after_sec
+
+    path = tmp_path / "session.yaml"
+    path.write_text("break_after_sec: 2000\nend_after_sec: 1800\nmax_gap_sec: 90\n")
+    with pytest.raises(ValueError):
+        load_session_rule(path)

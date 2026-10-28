@@ -7,11 +7,13 @@ import yaml
 
 from backend.app.analysis.environment import Band, MetricRule
 from backend.app.analysis.posture import ClassifyRule, PostureRule
+from backend.app.analysis.session import SessionRule
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB_PATH = ROOT / "data" / "worksense.db"
 DEFAULT_ENVIRONMENT_CONFIG = ROOT / "backend" / "config" / "environment.yaml"
 DEFAULT_POSTURE_CONFIG = ROOT / "backend" / "config" / "posture.yaml"
+DEFAULT_SESSION_CONFIG = ROOT / "backend" / "config" / "session.yaml"
 
 # 센서 지표 이름. SensorReadingIn의 필드 이름과 같다.
 METRICS = ("co2_ppm", "temperature_c", "humidity_pct", "illuminance_lux")
@@ -58,3 +60,15 @@ def load_posture_rule(path: Path = DEFAULT_POSTURE_CONFIG) -> tuple[PostureRule,
     if rule.warning_after_sec >= rule.bad_after_sec:
         raise ValueError("warning_after_sec는 bad_after_sec보다 작아야 한다")
     return rule, float(state["stale_sec"])
+
+
+def load_session_rule(path: Path = DEFAULT_SESSION_CONFIG) -> SessionRule:
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    rule = SessionRule(
+        break_after_sec=float(raw["break_after_sec"]),
+        end_after_sec=float(raw["end_after_sec"]),
+        max_gap_sec=float(raw["max_gap_sec"]),
+    )
+    if rule.break_after_sec >= rule.end_after_sec:
+        raise ValueError("break_after_sec는 end_after_sec보다 작아야 한다")
+    return rule

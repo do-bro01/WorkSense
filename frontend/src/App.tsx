@@ -54,6 +54,7 @@ export default function App() {
 
   const env = context?.environment
   const posture = context?.posture
+  const session = context?.session
 
   return (
     <main>
@@ -86,6 +87,28 @@ export default function App() {
           <dt>고개 숙임 (기준 대비)</dt>
           <dd>{posture?.features?.head_pitch_delta_deg ?? '-'}°</dd>
         </dl>
+      </section>
+
+      <section>
+        <h2>작업 세션</h2>
+        {session?.active ? (
+          <dl>
+            <dt>상태</dt>
+            <dd>{session.on_break ? '휴식 중' : '작업 중'}</dd>
+            <dt>작업 시간</dt>
+            <dd>{session.work_minutes}분</dd>
+            <dt>연속 착석</dt>
+            <dd>{session.sitting_minutes}분</dd>
+            <dt>휴식</dt>
+            <dd>{session.break_count}회</dd>
+            <dt>WARNING / BAD 자세</dt>
+            <dd>
+              {session.warning_posture_minutes}분 / {session.bad_posture_minutes}분
+            </dd>
+          </dl>
+        ) : (
+          <p>진행 중인 세션이 없습니다.</p>
+        )}
       </section>
 
       <section>
