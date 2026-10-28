@@ -190,7 +190,8 @@ class EnvironmentView(_Strict):
 class PostureView(_Strict):
     updated_at: AwareDatetime | None = None
     state: PostureState = PostureState.unknown
-    bad_minutes: float = 0
+    since: AwareDatetime | None = Field(default=None, description="현재 상태가 된 시각")
+    bad_minutes: float = Field(default=0, description="나쁜 자세로 보낸 누적 분")
     features: PostureFeatures | None = None
 
 

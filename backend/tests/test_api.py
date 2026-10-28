@@ -123,3 +123,51 @@ def test_paused_sample_fills_pause_reason(client):
     mode = client.get("/api/context/current").json()["mode"]
     assert mode["paused"] is True
     assert mode["pause_reason"] == "screen_locked"
+
+
+# ---------- 자세 상태 ----------
+
+GOOD_F = {"face_scale_ratio": 1.0, "neck_ratio": 1.0, "head_pitch_delta_deg": 2.0}
+BAD_F = {"face_scale_ratio": 1.15, "neck_ratio": 0.85, "head_pitch_delta_deg": 14.0}
+
+
+def post_posture(client, clock, features):
+    payload = {"captured_at": clock().isoformat(), "status": "ok", "camera_mode": "continuous", "features": features}
+    assert client.post("/api/posture", json=payload).status_code == 202
+
+
+def test_posture_state_goes_warning_then_bad(client, clock):
+    post_posture(client, clock, GOOD_F)
+    assert client.get("/api/context/current").json()["posture"]["state"] == "good"
+    for _ in range(31):  # 1초 간격 31초 (특징값 규칙상 나쁜 자세)
+        clock.advance(1)
+        post_posture(client, clock, BAD_F)
+    posture = client.get("/api/context/current").json()["posture"]
+    assert posture["state"] == "warning"
+    assert posture["since"] is not None
+    for _ in range(150):
+        clock.advance(1)
+        post_posture(client, clock, BAD_F)
+    posture = client.get("/api/context/current").json()["posture"]
+    assert posture["state"] == "bad"
+    assert 2.9 <= posture["bad_minutes"] <= 3.1
+
+
+def test_posture_becomes_unknown_when_samples_stop(client, clock):
+    post_posture(client, clock, GOOD_F)
+    clock.advance(60)
+    assert client.get("/api/context/current").json()["posture"]["state"] == "good"
+    clock.advance(40)  # 마지막 샘플 후 100초 > stale_sec 90
+    posture = client.get("/api/context/current").json()["posture"]
+    assert posture["state"] == "unknown"
+    assert posture["since"] is None
+
+
+def test_posture_state_restored_after_restart(db_path, clock):
+    first = TestClient(create_app(db_path=db_path, clock=clock))
+    post_posture(first, clock, GOOD_F)
+    for _ in range(40):
+        clock.advance(1)
+        post_posture(first, clock, BAD_F)
+    second = TestClient(create_app(db_path=db_path, clock=clock))
+    assert second.get("/api/context/current").json()["posture"]["state"] == "warning"

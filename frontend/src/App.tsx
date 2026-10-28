@@ -13,6 +13,10 @@ const STATE_LABELS: Record<string, string> = {
   high: '높음',
   dark: '어두움',
   bright: '과도함',
+  good: 'GOOD',
+  warning: 'WARNING',
+  bad: 'BAD',
+  unknown: '확인 중',
 }
 
 function label(state: string | null | undefined) {
@@ -74,7 +78,9 @@ export default function App() {
         <h2>자세</h2>
         <dl>
           <dt>상태</dt>
-          <dd>{posture?.state ?? '-'}</dd>
+          <dd>{posture ? STATE_LABELS[posture.state] : '-'}</dd>
+          <dt>나쁜 자세 누적</dt>
+          <dd>{posture?.bad_minutes ?? 0}분</dd>
           <dt>화면 접근도</dt>
           <dd>{posture?.features?.face_scale_ratio ?? '-'}</dd>
           <dt>고개 숙임 (기준 대비)</dt>
