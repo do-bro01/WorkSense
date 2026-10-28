@@ -1,0 +1,68 @@
+// GET /api/context/current 응답 형식.
+// 기준은 backend/app/schemas.py의 ContextOut이고, 설명은 docs/데이터형식.md 4번에 있다.
+
+export type PostureState = 'good' | 'warning' | 'bad' | 'unknown'
+
+export interface PostureFeatures {
+  face_scale_ratio: number
+  neck_ratio: number
+  head_pitch_delta_deg: number
+  shoulder_height_ratio: number | null
+}
+
+export interface EnvironmentView {
+  updated_at: string | null
+  co2_ppm: number | null
+  co2_state: 'normal' | 'caution' | 'ventilate' | null
+  temperature_c: number | null
+  temperature_state: 'low' | 'ok' | 'high' | null
+  humidity_pct: number | null
+  humidity_state: 'low' | 'ok' | 'high' | null
+  illuminance_lux: number | null
+  light_state: 'dark' | 'ok' | 'bright' | null
+}
+
+export interface PostureView {
+  updated_at: string | null
+  state: PostureState
+  bad_minutes: number
+  features: PostureFeatures | null
+}
+
+export interface SessionView {
+  active: boolean
+  started_at: string | null
+  work_minutes: number
+}
+
+export interface Issue {
+  type: 'posture' | 'co2' | 'temperature' | 'humidity' | 'light' | 'sitting'
+  severity: 'caution' | 'warning' | 'bad'
+  since_min: number
+  trend: 'improving' | 'steady' | 'worsening'
+}
+
+export interface Recommendation {
+  action: string
+  message: string
+  reasons: string[]
+  issued_at: string
+  cooldown_until: string | null
+}
+
+export interface ModeView {
+  paused: boolean
+  pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | null
+  camera_mode: 'continuous' | 'interval' | null
+}
+
+export interface ContextOut {
+  generated_at: string
+  environment: EnvironmentView
+  posture: PostureView
+  session: SessionView
+  outdoor: Record<string, unknown> | null
+  issues: Issue[]
+  recommendation: Recommendation | null
+  mode: ModeView
+}

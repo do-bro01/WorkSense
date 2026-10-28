@@ -390,6 +390,8 @@ WorkSense/
 │   ├── 기획서/           # 기획서 버전, 제출용 hwp·pdf, 검토 의견
 │   ├── presentation/     # 발표 자료 (Marp)
 │   ├── figures/          # 기획서·발표 공용 그림과 원본
+│   ├── 데이터형식.md     # 모듈 간 JSON 형식
+│   ├── examples/         # 형식별 예시 JSON (테스트가 검증)
 │   └── 구매목록.md
 ├── .env.example
 ├── .python-version     # 3.12
@@ -398,7 +400,7 @@ WorkSense/
 └── PROJECT_GUIDE.md
 ```
 
-실제 필요에 따라 조정할 수 있다. 코드 폴더는 아직 만들지 않았다.
+실제 필요에 따라 조정할 수 있다. 실행·설정 방법은 루트의 [README.md](README.md)에 있다.
 
 - 공공데이터포털 서비스 키, Wi-Fi 비밀번호 같은 민감 정보는 `.env`로 관리하고 Git에 올리지 않는다.
 - `.gitignore`에 `.env`, `__pycache__/`, `node_modules/`, `*.db`, `.pio/`를 넣는다.
@@ -425,6 +427,7 @@ WorkSense/
 | [CLAUDE.md](CLAUDE.md) | Claude Code 작업 규칙, 개발 환경 버전 |
 | [docs/기획서/기획서_v2.md](docs/기획서/기획서_v2.md) | 최신 기획서 |
 | [docs/기획서/README.md](docs/기획서/README.md) | 기획서 버전과 변경 이력 |
+| [docs/데이터형식.md](docs/데이터형식.md) | 모듈 간 JSON 형식 (초안) |
 | [docs/구매목록.md](docs/구매목록.md) | 부품, 배선, 납땜 |
 | [docs/기획서/보완점.md](docs/기획서/보완점.md) | v1 검토 의견 |
 | [docs/presentation/기획발표.md](docs/presentation/기획발표.md) | 기획 발표 자료 |

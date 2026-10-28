@@ -1,0 +1,13 @@
+{
+  "captured_at": "2026-10-28T14:03:12.345+09:00",
+  "status": "ok",
+  "camera_mode": "continuous",
+  "features": {
+    "face_scale_ratio": 1.12,
+    "neck_ratio": 0.86,
+    "head_pitch_delta_deg": 13.5,
+    "shoulder_height_ratio": 0.97
+  },
+  "bad_prob": 0.74,
+  "label": "bad"
+}

@@ -1,0 +1,71 @@
+"""가짜 자세 분석 프로세스. 웹캠 대신 docs/데이터형식.md 2번 형식으로 분석 결과를 보낸다.
+
+    uv run python scripts/mock_posture.py --interval 1
+
+바른 자세 구간과 나쁜 자세 구간을 번갈아 보내고, 가끔 자리를 비운 것처럼 no_person을 보낸다.
+"""
+
+import argparse
+import os
+import random
+import time
+from datetime import datetime, timezone
+
+import httpx
+
+DEFAULT_URL = os.environ.get("WORKSENSE_API_URL", "http://127.0.0.1:8000")
+
+
+def sample(bad: bool) -> dict:
+    if bad:
+        face, neck, pitch = random.gauss(1.14, 0.03), random.gauss(0.84, 0.03), random.gauss(14, 2)
+        prob = random.uniform(0.65, 0.95)
+    else:
+        face, neck, pitch = random.gauss(1.01, 0.02), random.gauss(0.99, 0.02), random.gauss(2, 1.5)
+        prob = random.uniform(0.02, 0.3)
+    return {
+        "features": {
+            "face_scale_ratio": round(face, 3),
+            "neck_ratio": round(neck, 3),
+            "head_pitch_delta_deg": round(pitch, 1),
+            "shoulder_height_ratio": round(random.gauss(0.98 if bad else 1.0, 0.01), 3),
+        },
+        "bad_prob": round(prob, 2),
+        "label": "bad" if prob >= 0.5 else "good",
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="가짜 자세 분석")
+    parser.add_argument("--url", default=DEFAULT_URL, help="서버 주소")
+    parser.add_argument("--interval", type=float, default=1.0, help="전송 간격(초)")
+    parser.add_argument("--phase", type=float, default=60.0, help="바른/나쁜 자세 구간 길이(초)")
+    parser.add_argument("--mode", choices=["continuous", "interval"], default="continuous")
+    parser.add_argument("--count", type=int, default=0, help="보낼 횟수 (0이면 계속)")
+    args = parser.parse_args()
+
+    started = time.monotonic()
+    sent = 0
+    with httpx.Client(base_url=args.url, timeout=3.0) as client:
+        while args.count == 0 or sent < args.count:
+            bad = int((time.monotonic() - started) // args.phase) % 2 == 1
+            payload = {
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+                "camera_mode": args.mode,
+            }
+            if random.random() < 0.03:
+                payload["status"] = "no_person"
+            else:
+                payload["status"] = "ok"
+                payload |= sample(bad)
+            try:
+                res = client.post("/api/posture", json=payload)
+                print(f"[mock-posture] {res.status_code} {payload['status']} {payload.get('label', '-')}")
+            except httpx.HTTPError as exc:
+                print(f"[mock-posture] 전송 실패: {exc}")
+            sent += 1
+            time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

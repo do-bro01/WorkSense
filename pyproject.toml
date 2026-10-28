@@ -1,0 +1,31 @@
+[project]
+name = "worksense"
+version = "0.1.0"
+description = "개인 작업환경 관리 시스템: 자세·공기·작업 시간을 함께 보고 행동 하나를 권고한다"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pyyaml>=6.0",
+    "httpx>=0.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+# 자세 분석 프로세스 전용. 필요할 때 `uv sync --group posture`로 설치한다.
+posture = [
+    "mediapipe>=0.10",
+    "opencv-python>=4.10",
+    "scikit-learn>=1.5",
+    "numpy>=1.26",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["."]
