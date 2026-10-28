@@ -1,6 +1,6 @@
 # WorkSense 프로젝트 가이드
 
-> Claude Code가 이 프로젝트를 개발할 때 따르는 지침이다. 최종 갱신일은 2026-10-21이고, 기준 문서는 [기획서 v2](기획서/기획서_v2.md)다.
+> Claude Code가 이 프로젝트를 개발할 때 따르는 지침이다. 최종 갱신일은 2026-10-21이고, 기준 문서는 [기획서 v2](docs/기획서/기획서_v2.md)다.
 >
 > 기능을 추가하기 전에 "기술적으로 가능한가?"보다 **"이 기능이 학기 안에 시나리오 하나를 끝까지 완성하는 데 필요한가?"**를 먼저 판단한다.
 
@@ -26,7 +26,7 @@
 | LLM | **사용하지 않음** (로컬 LLM 챗봇은 향후 확장) | 요약 문장은 템플릿으로 충분하다 |
 | 피드백 | **데스크톱(OS) 알림** + 웹 대시보드 | 작업 중인 사용자는 대시보드를 보지 않는다 |
 | 개입 로그 | 권고, 사용자 반응, 결과를 처음부터 기록 | 평가와 비교 실험의 데이터 |
-| 하드웨어 | ESP32 DevKitC (WROOM-32D), MH-Z19C, SHT31, BH1750 | [구매목록.md](구매목록.md) 기준 |
+| 하드웨어 | ESP32 DevKitC (WROOM-32D), MH-Z19C, SHT31, BH1750 | [구매목록.md](docs/구매목록.md) 기준 |
 | 펌웨어 | C/C++, PlatformIO (Arduino 프레임워크) | 의존성 관리와 재현이 쉽다 |
 | 백엔드 | Python, FastAPI, Uvicorn, SQLite | 노트북 한 대에서 로컬 실행 |
 | 프론트엔드 | React + Vite | 대시보드 하나. 일정이 밀리면 일반 HTML/JS로 대체할 수 있다 |
@@ -87,7 +87,7 @@
 
 ## 4. 시스템 구조
 
-![시스템 구성도](figures/fig3_시스템구성도.png)
+![시스템 구성도](docs/figures/fig3_시스템구성도.png)
 
 ```text
 [ESP32] --Wi-Fi HTTP POST--> [FastAPI] --> [SQLite]
@@ -117,7 +117,7 @@
 | SHT31 | 온도, 습도 | I2C (0x44) | 3V3, SDA=GPIO21, SCL=GPIO22 |
 | BH1750 | 조도 | I2C (0x23) | 3V3, SDA=GPIO21, SCL=GPIO22 |
 
-자세한 배선과 납땜 작업은 [구매목록.md](구매목록.md)를 따른다.
+자세한 배선과 납땜 작업은 [구매목록.md](docs/구매목록.md)를 따른다.
 
 - **연결 순서:** ESP32 → 센서 1개 → 동작 확인 → 센서 추가 → 동작 확인 → Wi-Fi → 서버. 모든 센서를 한 번에 연결하지 않는다.
 - **I2C 센서는 먼저 I2C 스캐너로 주소를 확인**한 뒤 코드를 작성한다.
@@ -386,9 +386,11 @@ WorkSense/
 ├── frontend/             # React + Vite 대시보드
 ├── esp32/                # PlatformIO 프로젝트
 ├── scripts/              # run.py(실행 스크립트), Mock 클라이언트, 기록 재생
-├── figures/              # 기획서·발표용 그림
-├── 기획서/               # 기획서 버전
-├── presentation/         # 발표 자료 (Marp)
+├── docs/
+│   ├── 기획서/           # 기획서 버전, 제출용 hwp·pdf, 검토 의견
+│   ├── presentation/     # 발표 자료 (Marp)
+│   ├── figures/          # 기획서·발표 공용 그림과 원본
+│   └── 구매목록.md
 ├── .env.example
 ├── .python-version     # 3.12
 ├── .nvmrc              # 24
@@ -421,9 +423,9 @@ WorkSense/
 | 문서 | 내용 |
 | --- | --- |
 | [CLAUDE.md](CLAUDE.md) | Claude Code 작업 규칙, 개발 환경 버전 |
-| [기획서/기획서_v2.md](기획서/기획서_v2.md) | 최신 기획서 |
-| [기획서/README.md](기획서/README.md) | 기획서 버전과 변경 이력 |
-| [구매목록.md](구매목록.md) | 부품, 배선, 납땜 |
-| [보완점.md](보완점.md) | v1 검토 의견 |
-| [presentation/기획발표.md](presentation/기획발표.md) | 기획 발표 자료 |
-| [figures/](figures/) | 그림 원본과 PNG |
+| [docs/기획서/기획서_v2.md](docs/기획서/기획서_v2.md) | 최신 기획서 |
+| [docs/기획서/README.md](docs/기획서/README.md) | 기획서 버전과 변경 이력 |
+| [docs/구매목록.md](docs/구매목록.md) | 부품, 배선, 납땜 |
+| [docs/기획서/보완점.md](docs/기획서/보완점.md) | v1 검토 의견 |
+| [docs/presentation/기획발표.md](docs/presentation/기획발표.md) | 기획 발표 자료 |
+| [docs/figures/](docs/figures/) | 그림 원본과 PNG |
