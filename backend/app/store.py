@@ -6,7 +6,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from backend.app.schemas import CalibrationIn, PostureSampleIn, SensorReadingIn
+from backend.app.schemas import CalibrationOut, PostureSampleIn, SensorReadingIn
 
 
 @dataclass
@@ -14,7 +14,7 @@ class LatestStore:
     sensor: SensorReadingIn | None = None
     sensor_received_at: datetime | None = None
     posture: PostureSampleIn | None = None
-    calibration: CalibrationIn | None = None
+    calibration: CalibrationOut | None = None
     counts: dict[str, int] = field(default_factory=lambda: {"sensor": 0, "posture": 0})
 
     def reset(self) -> None:

@@ -99,7 +99,7 @@
                                           개입 로그 (SQLite)
 ```
 
-- **자세 분석은 백엔드와 분리된 별도 Python 프로세스**로 실행한다. 분석 결과(특징값, 분류 확률, 상태)만 `POST /api/posture`로 보낸다. ESP32와 같은 "센서 클라이언트" 구조라서 Mock 클라이언트로 바꿔 끼우기 쉽다.
+- **자세 분석은 백엔드와 분리된 별도 Python 프로세스**로 실행한다. 분석 결과(특징값, 분류 확률, 한 번의 분류 결과)만 `POST /api/posture`로 보낸다. GOOD / WARNING / BAD 같은 시간 기반 상태는 서버가 계산한다. ESP32와 같은 "센서 클라이언트" 구조라서 Mock 클라이언트로 바꿔 끼우기 쉽다.
 - ESP32에는 시계(RTC)가 없으므로 **타임스탬프는 서버 수신 시각**을 기준으로 한다.
 - Context Engine은 **순수 함수**로 만든다. 입력은 (현재 상태, 최근 이력, 설정)이고 출력은 권고 행동이다. 기록을 재생해서 테스트할 수 있어야 한다.
 - 백엔드가 30~60분마다 공공데이터포털에서 바깥 공기 정보를 받아 저장한다. Context Engine은 저장된 최근 값만 읽는다.
@@ -152,12 +152,15 @@
 
 정면 카메라는 앞뒤 거리를 직접 재지 못하므로 **비율과 각도**를 쓴다. 얼굴 크기 같은 절대값은 그대로 쓰지 않는다.
 
-| 특징값 | 계산 | 의미 |
+| 특징값 (JSON 키) | 계산 | 의미 |
 | --- | --- | --- |
-| 화면 접근도 | 얼굴 크기 ÷ 어깨 폭 | 몸 전체가 다가가면 그대로, 목만 빠지면 커진다 |
-| 목·머리 전방 이동 | 코–어깨선 세로 거리 ÷ 어깨 폭 | 머리가 어깨 쪽으로 내려오면 작아진다 |
-| 고개 숙임 각도 | Face Landmarker 머리 회전 행렬의 pitch | 고개를 숙인 정도 |
-| 보조 | 화면 속 어깨 높이, 어깨 기울기 | 상체 전체를 숙였는지 보완 |
+| 화면 접근도 (`face_scale_ratio`) | 얼굴 크기 ÷ 어깨 폭 | 몸 전체가 다가가면 그대로, 목만 빠지면 커진다 |
+| 목·머리 전방 이동 (`neck_ratio`) | 코–어깨선 세로 거리 ÷ 어깨 폭 | 머리가 어깨 쪽으로 내려오면 작아진다 |
+| 고개 숙임 각도 (`head_pitch_delta_deg`) | Face Landmarker 머리 회전 행렬의 pitch | 숙이면 + |
+| 어깨 높이 (`shoulder_height_ratio`) | 화면 속 어깨선 y좌표 | 화면 y는 위가 0이라 커지면 어깨가 내려간 것 |
+| 어깨 기울기 (`shoulder_tilt_delta_deg`) | 어깨선 각도 | 화면에서 오른쪽 어깨가 더 낮아지면 + |
+
+- 모든 값은 calibration 기준 대비다. `_ratio`는 1.0, `_delta_deg`는 0이 기준과 같다. 자세한 규칙은 [docs/데이터형식.md](docs/데이터형식.md) 2번을 따른다.
 
 - 어깨는 Pose Landmarker, 얼굴 점과 머리 각도는 Face Landmarker에서 얻는다. 책상에 가려지는 골반 랜드마크는 쓰지 않는다.
 - 랜드마크의 visibility가 낮은 프레임은 버린다.
@@ -180,7 +183,10 @@
 바른 자세 일정 시간 유지 → GOOD 복귀
 ```
 
-1~2프레임의 이상값으로 상태가 바뀌면 안 된다. 물 마시기처럼 잠깐 하는 동작은 시간 조건으로 걸러낸다.
+- 상태는 **서버의 analysis 모듈**이 계산한다. 자세 분석 프로세스는 한 번의 분류 결과만 보낸다.
+- 시간 조건은 **샘플 개수가 아니라 `captured_at` 시간 차이**로 계산한다. 가끔 켜기 모드는 30초에 샘플이 1~6개뿐이라 개수로 세면 모드마다 결과가 달라진다.
+- 1~2프레임의 이상값으로 상태가 바뀌면 안 된다. 물 마시기처럼 잠깐 하는 동작은 시간 조건으로 걸러낸다.
+- JSON 값은 소문자(`good`, `warning`, `bad`)다. 화면에 보이는 표기는 대시보드가 정한다.
 
 ### 카메라 모드
 
@@ -208,7 +214,7 @@
 
 - 카메라는 위 모드대로만 동작하고, 계속 켜기 모드에서도 초당 1~2장만 분석한다.
 - 원본 프레임은 분석 직후 버린다. 영상, 얼굴 이미지, 랜드마크 원본을 서버로 보내지 않는다.
-- 저장하는 것은 상대 특징값, 분류 확률, 상태뿐이다.
+- 저장하는 것은 상대 특징값, 분류 확률, 한 번의 분류 결과뿐이다.
 - 테스트용으로는 **영상 대신 특징값 시퀀스(JSON)**를 기록한다.
 
 ---
@@ -228,13 +234,15 @@
 ```json
 {
   "issues": [
-    {"type": "posture", "severity": "BAD", "since_min": 18, "trend": "worsening"},
-    {"type": "co2", "severity": "WARNING", "since_min": 20, "trend": "rising"},
-    {"type": "sitting", "severity": "WARNING", "since_min": 112}
+    {"type": "posture", "severity": "bad", "since_min": 18, "trend": "worsening"},
+    {"type": "co2", "severity": "warning", "since_min": 20, "trend": "worsening"},
+    {"type": "sitting", "severity": "warning", "since_min": 112, "trend": "steady"}
   ],
-  "recommendation": {"action": "TAKE_BREAK_AND_VENTILATE", "cooldown_until": "..."}
+  "recommendation": {"action": "take_break_and_ventilate", "cooldown_until": "..."}
 }
 ```
+
+전체 형식은 [docs/데이터형식.md](docs/데이터형식.md) 4번을 따른다.
 
 ### 기본 규칙
 
@@ -277,7 +285,7 @@
 | 테이블 | 주요 컬럼 |
 | --- | --- |
 | `sensor_readings` | id, timestamp, co2, temperature, humidity, illuminance |
-| `posture_readings` | id, timestamp, face_scale_ratio, neck_ratio, head_pitch, bad_prob, posture_state |
+| `posture_readings` | id, captured_at, status, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, calibration_id |
 | `work_sessions` | id, start_time, end_time, total_work_min, bad_posture_min, warning_posture_min, avg_co2, max_co2, avg_temperature |
 | `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min |
 | `calibrations` | id, timestamp, baseline 특징값 |

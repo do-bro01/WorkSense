@@ -61,7 +61,27 @@ def test_invalid_sensor_payload_is_rejected():
 
 def test_calibration_round_trip():
     assert client.get("/api/calibration/latest").status_code == 404
-    assert client.post("/api/calibration", json=load("calibration.json")).status_code == 201
+    saved = client.post("/api/calibration", json=load("calibration.json"))
+    assert saved.status_code == 201
+    assert saved.json()["id"] == 1
     res = client.get("/api/calibration/latest")
     assert res.status_code == 200
+    assert res.json()["id"] == 1
     assert res.json()["baseline"]["face_scale"] == 0.412
+
+
+def test_posture_response_tells_latest_calibration_id():
+    # 자세 분석 프로세스는 이 값이 자기가 쓰는 기준값 번호와 다르면 기준값을 다시 받는다.
+    res = client.post("/api/posture", json=load("posture_ok.json"))
+    assert res.json()["latest_calibration_id"] is None
+    client.post("/api/calibration", json=load("calibration.json"))
+    client.post("/api/calibration", json=load("calibration.json"))
+    res = client.post("/api/posture", json=load("posture_ok.json"))
+    assert res.json()["latest_calibration_id"] == 2
+
+
+def test_paused_sample_fills_pause_reason():
+    client.post("/api/posture", json=load("posture_paused.json"))
+    mode = client.get("/api/context/current").json()["mode"]
+    assert mode["paused"] is True
+    assert mode["pause_reason"] == "screen_locked"

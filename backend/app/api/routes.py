@@ -4,10 +4,13 @@ from fastapi import APIRouter, HTTPException, status
 
 from backend.app.schemas import (
     CalibrationIn,
+    CalibrationOut,
     ContextOut,
     EnvironmentView,
     ModeView,
+    PauseReason,
     PostureSampleIn,
+    PostureStatus,
     PostureView,
     SensorReadingIn,
     SessionView,
@@ -38,17 +41,20 @@ def receive_sensors(reading: SensorReadingIn) -> dict:
 def receive_posture(sample: PostureSampleIn) -> dict:
     store.posture = sample
     store.counts["posture"] += 1
-    return {"received_at": _now()}
+    # 자세 분석 프로세스는 이 번호가 자기가 쓰는 기준값 번호와 다르면 기준값을 다시 받는다.
+    latest_id = store.calibration.id if store.calibration else None
+    return {"received_at": _now(), "latest_calibration_id": latest_id}
 
 
 @router.post("/calibration", status_code=status.HTTP_201_CREATED)
 def save_calibration(calibration: CalibrationIn) -> dict:
-    store.calibration = calibration
-    return {"saved_at": _now()}
+    next_id = store.calibration.id + 1 if store.calibration else 1
+    store.calibration = CalibrationOut(id=next_id, **calibration.model_dump())
+    return {"id": next_id, "saved_at": _now()}
 
 
 @router.get("/calibration/latest")
-def latest_calibration() -> CalibrationIn:
+def latest_calibration() -> CalibrationOut:
     if store.calibration is None:
         raise HTTPException(status_code=404, detail="저장된 calibration이 없습니다")
     return store.calibration
@@ -72,6 +78,10 @@ def current_context() -> ContextOut:
         features=sample.features if sample else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
+    if sample and sample.status is PostureStatus.paused:
+        mode = ModeView(paused=True, pause_reason=sample.pause_reason, camera_mode=sample.camera_mode)
+    elif sample and sample.status is PostureStatus.camera_unavailable:
+        mode = ModeView(paused=True, pause_reason=PauseReason.camera_unavailable, camera_mode=sample.camera_mode)
     return ContextOut(
         generated_at=_now(),
         environment=environment,
