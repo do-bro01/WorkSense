@@ -49,17 +49,19 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
     args = parser.parse_args()
 
-    # 윈도우에서는 npm이 npm.cmd라서 이름으로 직접 실행하면 찾지 못한다.
-    npm = shutil.which("npm")
-    if npm is None:
-        sys.exit("[run] npm을 찾을 수 없습니다. Node 24를 설치했는지 확인하세요 (CLAUDE.md 참고).")
-    if not (ROOT / "frontend" / "node_modules").exists():
+    node = shutil.which("node")
+    if node is None:
+        sys.exit("[run] node를 찾을 수 없습니다. Node 24를 설치했는지 확인하세요 (CLAUDE.md 참고).")
+    vite = ROOT / "frontend" / "node_modules" / "vite" / "bin" / "vite.js"
+    if not vite.exists():
         sys.exit("[run] frontend 의존성이 없습니다. 먼저 `cd frontend && npm install`을 실행하세요.")
 
     py = sys.executable
     procs = [
         start("서버", [py, "-m", "uvicorn", "backend.app.main:app", "--port", str(API_PORT), "--reload"]),
-        start("대시보드", [npm, "run", "dev", "--", "--port", str(WEB_PORT), "--strictPort"], ROOT / "frontend"),
+        # npm run dev 대신 node로 Vite를 직접 실행한다. 윈도우에서 npm은 배치 파일(npm.cmd)이라
+        # Ctrl+C 때 "일괄 작업을 끝내시겠습니까 (Y/N)?"가 뜨고 프로세스가 한 단계 더 생긴다.
+        start("대시보드", [node, str(vite), "--port", str(WEB_PORT), "--strictPort"], ROOT / "frontend"),
     ]
     if args.mock:
         time.sleep(2)  # 서버가 뜰 시간을 준다
@@ -81,7 +83,7 @@ def main() -> None:
         for p in procs:
             if p.poll() is None:
                 if os.name == "nt":
-                    # 윈도우는 npm을 끝내도 그 아래 node(Vite)가 남을 수 있어 프로세스 트리째 종료한다.
+                    # 윈도우는 부모만 끝내면 하위 프로세스(uvicorn 리로드 워커 등)가 남을 수 있어 프로세스 트리째 종료한다.
                     subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
                 else:
                     p.terminate()
