@@ -282,15 +282,18 @@
 
 ### 테이블
 
-| 테이블 | 주요 컬럼 |
-| --- | --- |
-| `sensor_readings` | id, timestamp, co2, temperature, humidity, illuminance |
-| `posture_readings` | id, captured_at, status, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, calibration_id |
-| `work_sessions` | id, start_time, end_time, total_work_min, bad_posture_min, warning_posture_min, avg_co2, max_co2, avg_temperature |
-| `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min |
-| `calibrations` | id, timestamp, baseline 특징값 |
-| `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name |
+| 테이블 | 주요 컬럼 | 상태 |
+| --- | --- | --- |
+| `sensor_readings` | id, received_at, device_id, co2_ppm, temperature_c, humidity_pct, illuminance_lux, uptime_ms | 구현 |
+| `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
+| `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, neck, head_pitch_deg, shoulder_height, shoulder_tilt_deg | 구현 |
+| `work_sessions` | id, start_time, end_time, total_work_min, bad_posture_min, warning_posture_min, avg_co2, max_co2, avg_temperature | 예정 |
+| `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min | 예정 |
+| `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name | 예정 (P1) |
 
+- 구현은 `backend/app/database/db.py`(표준 `sqlite3`)에 있다. 파일 위치는 기본 `data/worksense.db`이고 `WORKSENSE_DB_PATH`로 바꾼다.
+- 시각은 UTC ISO 8601 문자열로 저장한다.
+- 서버를 다시 켜면 최근 30분 센서 기록을 재생해 환경 상태를 복원한다.
 - 자세 데이터는 초당 1~2회로 저장한다. 30fps 그대로 저장하지 않는다.
 - 필요성이 확인되기 전까지 테이블을 더 나누지 않는다.
 

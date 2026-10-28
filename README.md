@@ -39,6 +39,8 @@ uv run python scripts/run.py          # 서버 + 대시보드만
 
 - 대시보드: http://localhost:5173
 - API 자동 문서: http://localhost:8000/docs
+- 데이터는 `data/worksense.db`(SQLite)에 저장된다. 지우면 처음 상태로 돌아간다. 위치는 `.env`의 `WORKSENSE_DB_PATH`로 바꿀 수 있다.
+- 서버만 따로 켤 때: `uv run uvicorn backend.app.main:create_app --factory --port 8000` (이 방법은 `.env`를 읽지 않는다. `.env`는 `run.py`가 읽는다)
 - Ctrl+C로 전부 종료한다.
 
 ## 테스트

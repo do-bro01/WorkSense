@@ -241,3 +241,14 @@ class ContextOut(_Strict):
     issues: list[Issue] = []
     recommendation: Recommendation | None = None
     mode: ModeView = ModeView()
+
+
+# ---------- 서버 → 대시보드: GET /api/environment/history ----------
+
+
+class EnvironmentPoint(_Strict):
+    received_at: AwareDatetime
+    co2_ppm: int | None = None
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
+    illuminance_lux: float | None = None
