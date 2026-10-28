@@ -9,6 +9,8 @@ from backend.app.schemas import (
     ContextOut,
     EnvironmentPoint,
     EnvironmentView,
+    InterventionRecord,
+    InterventionSummary,
     ModeView,
     PauseReason,
     PostureSampleIn,
@@ -126,6 +128,23 @@ def recent_sessions(request: Request, limit: int = Query(20, ge=1, le=200)) -> l
     """끝난 세션 목록, 최근 것부터."""
     _session(request).close_if_idle(_now(request))
     return _db(request).recent_sessions(limit)
+
+
+@router.get("/interventions")
+def recent_interventions(request: Request, limit: int = Query(50, ge=1, le=500)) -> list[InterventionRecord]:
+    """권고 기록과 결과(pending / followed / ignored), 최근 것부터."""
+    _context(request).evaluate(_now(request))
+    return _db(request).recent_interventions(limit)
+
+
+@router.get("/interventions/summary")
+def intervention_summary(
+    request: Request, hours: int | None = Query(None, ge=1, le=24 * 365)
+) -> InterventionSummary:
+    """권고 수와 반응 집계. hours를 주면 최근 그 시간만 센다."""
+    now = _now(request)
+    _context(request).evaluate(now)
+    return _db(request).intervention_summary(now - timedelta(hours=hours) if hours else None)
 
 
 @router.get("/context/current")

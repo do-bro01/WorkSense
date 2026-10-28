@@ -7,6 +7,7 @@
 모든 판단은 Situation에 담긴 값과 시각으로만 한다. 현재 시각을 직접 읽지 않는다.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -46,10 +47,20 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class InterventionConfig:
+    window_min: float
+    co2_drop_ppm: float
+    ignore_streak: int
+    cooldown_multiplier: float
+    max_multiplier: float
+
+
+@dataclass(frozen=True)
 class ContextConfig:
     issues: IssueConfig
     global_cooldown_min: float
     rules: tuple[Rule, ...]
+    interventions: InterventionConfig
 
 
 # ---------- 입력 ----------
@@ -75,6 +86,7 @@ class Situation:
     humidity_state: str | None
     illuminance_lux: float | None
     light_state: str | None
+    break_count: int = 0  # 세션의 휴식 횟수 (휴식 권고를 따랐는지 판단에 쓴다)
 
     @property
     def hold(self) -> bool:
@@ -244,11 +256,18 @@ class StepResult:
     issues: list[Issue]
     current: Recommendation | None  # 지금 화면에 보여줄 권고
     issued: Recommendation | None  # 이번에 새로 낸 권고 (알림을 보낼 대상)
+    issued_rule_id: str | None = None
+
+
+def _no_penalty(action: str) -> float:
+    return 1.0
 
 
 @dataclass
 class Recommender:
     cfg: ContextConfig
+    # 연속으로 무시된 권고의 쿨다운 배율 (개입 로그가 정한다)
+    cooldown_multiplier: Callable[[str], float] = _no_penalty
     _current: Recommendation | None = field(default=None, repr=False)
     _current_rule: Rule | None = field(default=None, repr=False)
     _last_by_action: dict[str, datetime] = field(default_factory=dict, repr=False)
@@ -270,12 +289,12 @@ class Recommender:
                 message=match.rule.message,
                 reasons=reasons_for(match, sit),
                 issued_at=sit.now,
-                cooldown_until=sit.now + timedelta(minutes=match.rule.cooldown_min),
+                cooldown_until=sit.now + self._cooldown(match.rule),
             )
             self._current, self._current_rule = rec, match.rule
             self._last_by_action[rec.action] = sit.now
             self._last_any = sit.now
-            return StepResult(issues, rec, rec)
+            return StepResult(issues, rec, rec, match.rule.id)
 
         # 새로 낼 수 없으면, 이미 낸 권고가 아직 유효할 때만 계속 보여준다
         if self._current_rule and rule_matches(self._current_rule, issues, sit):
@@ -285,9 +304,17 @@ class Recommender:
         self._current, self._current_rule = None, None
         return StepResult(issues, None, None)
 
+    def restore(self, last_by_action: dict[str, datetime], last_any: datetime | None) -> None:
+        """서버를 다시 켰을 때 개입 로그에서 마지막 권고 시각을 되살린다."""
+        self._last_by_action = dict(last_by_action)
+        self._last_any = last_any
+
+    def _cooldown(self, rule: Rule) -> timedelta:
+        return timedelta(minutes=rule.cooldown_min * self.cooldown_multiplier(rule.action))
+
     def _can_issue(self, rule: Rule, now: datetime) -> bool:
         last = self._last_by_action.get(rule.action)
-        if last is not None and now - last < timedelta(minutes=rule.cooldown_min):
+        if last is not None and now - last < self._cooldown(rule):
             return False
         if self._last_any is not None and now - self._last_any < timedelta(minutes=self.cfg.global_cooldown_min):
             return False
