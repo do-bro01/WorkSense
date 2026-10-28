@@ -1,0 +1,8 @@
+{
+  "device_id": "esp32-01",
+  "co2_ppm": null,
+  "temperature_c": 24.1,
+  "humidity_pct": 42.0,
+  "illuminance_lux": 348.5,
+  "uptime_ms": 15000
+}

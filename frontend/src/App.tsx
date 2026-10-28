@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react'
+import type { ContextOut } from './types'
+
+const POLL_MS = 2000
+
+// 뼈대 단계 화면: 서버에서 받은 값이 이어지는지 확인하는 용도다.
+// 실제 대시보드 디자인(docs/figures/fig1, fig2)은 다음 단계에서 만든다.
+export default function App() {
+  const [context, setContext] = useState<ContextOut | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch('/api/context/current')
+        if (!res.ok) throw new Error(`서버 응답 ${res.status}`)
+        const body = (await res.json()) as ContextOut
+        if (alive) {
+          setContext(body)
+          setError(null)
+        }
+      } catch (e) {
+        if (alive) setError(e instanceof Error ? e.message : String(e))
+      }
+    }
+    load()
+    const timer = setInterval(load, POLL_MS)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [])
+
+  const env = context?.environment
+  const posture = context?.posture
+
+  return (
+    <main>
+      <h1>WorkSense</h1>
+      {error && <p className="error">서버에 연결할 수 없습니다: {error}</p>}
+
+      <section>
+        <h2>환경</h2>
+        <dl>
+          <dt>CO2</dt>
+          <dd>{env?.co2_ppm ?? '-'} ppm</dd>
+          <dt>온도</dt>
+          <dd>{env?.temperature_c ?? '-'} °C</dd>
+          <dt>습도</dt>
+          <dd>{env?.humidity_pct ?? '-'} %</dd>
+          <dt>조도</dt>
+          <dd>{env?.illuminance_lux ?? '-'} lux</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>자세</h2>
+        <dl>
+          <dt>상태</dt>
+          <dd>{posture?.state ?? '-'}</dd>
+          <dt>화면 접근도</dt>
+          <dd>{posture?.features?.face_scale_ratio ?? '-'}</dd>
+          <dt>고개 숙임 (기준 대비)</dt>
+          <dd>{posture?.features?.head_pitch_delta_deg ?? '-'}°</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>권고</h2>
+        <p>{context?.recommendation?.message ?? '아직 권고가 없습니다.'}</p>
+      </section>
+
+      <footer>마지막 갱신: {context ? new Date(context.generated_at).toLocaleTimeString() : '-'}</footer>
+    </main>
+  )
+}

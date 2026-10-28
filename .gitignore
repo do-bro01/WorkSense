@@ -19,3 +19,6 @@ dist/
 .env
 *.db
 *.sqlite3
+
+# ESP32 비밀 정보
+esp32/include/secrets.h

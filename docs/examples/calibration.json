@@ -1,0 +1,12 @@
+{
+  "captured_at": "2026-10-28T13:00:00+09:00",
+  "duration_sec": 30,
+  "sample_count": 45,
+  "baseline": {
+    "face_scale": 0.412,
+    "neck": 0.588,
+    "head_pitch_deg": 4.2,
+    "shoulder_height": 0.71,
+    "shoulder_tilt_deg": -1.2
+  }
+}
