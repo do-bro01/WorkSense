@@ -21,6 +21,23 @@ API_PORT = 8000
 WEB_PORT = 5173
 
 
+def load_dotenv(path: Path) -> None:
+    """`.env`의 KEY=VALUE 줄을 환경 변수로 읽는다. 이미 설정된 값은 덮어쓰지 않는다.
+
+    하위 프로세스(서버, mock 스크립트)는 이 환경 변수를 그대로 물려받는다.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        value = value.strip().strip('"').strip("'")
+        if value:
+            os.environ.setdefault(key.strip(), value)
+
+
 def start(name: str, cmd: list[str], cwd: Path = ROOT) -> subprocess.Popen:
     print(f"[run] {name} 시작: {' '.join(cmd)}")
     return subprocess.Popen(cmd, cwd=cwd)
@@ -48,6 +65,7 @@ def main() -> None:
     parser.add_argument("--mock", action="store_true", help="가짜 센서·자세 데이터도 함께 실행")
     parser.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
     args = parser.parse_args()
+    load_dotenv(ROOT / ".env")
 
     node = shutil.which("node")
     if node is None:
@@ -58,7 +76,7 @@ def main() -> None:
 
     py = sys.executable
     procs = [
-        start("서버", [py, "-m", "uvicorn", "backend.app.main:app", "--port", str(API_PORT), "--reload"]),
+        start("서버", [py, "-m", "uvicorn", "backend.app.main:create_app", "--factory", "--port", str(API_PORT), "--reload"]),
         # npm run dev 대신 node로 Vite를 직접 실행한다. 윈도우에서 npm은 배치 파일(npm.cmd)이라
         # Ctrl+C 때 "일괄 작업을 끝내시겠습니까 (Y/N)?"가 뜨고 프로세스가 한 단계 더 생긴다.
         start("대시보드", [node, str(vite), "--port", str(WEB_PORT), "--strictPort"], ROOT / "frontend"),

@@ -1,0 +1,236 @@
+"""SQLite 저장소. 라이브러리 없이 표준 sqlite3를 쓴다.
+
+시각은 UTC ISO 8601 문자열로 저장한다. FastAPI의 동기 엔드포인트는 여러 스레드에서 실행되므로
+연결 하나를 공유하고 잠금으로 한 번에 하나씩만 쓴다.
+"""
+
+import sqlite3
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+from backend.app.schemas import (
+    CalibrationBaseline,
+    CalibrationIn,
+    CalibrationOut,
+    PostureFeatures,
+    PostureSampleIn,
+    SensorReadingIn,
+)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS sensor_readings (
+    id INTEGER PRIMARY KEY,
+    received_at TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    co2_ppm INTEGER,
+    temperature_c REAL,
+    humidity_pct REAL,
+    illuminance_lux REAL,
+    uptime_ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_sensor_received_at ON sensor_readings (received_at);
+
+CREATE TABLE IF NOT EXISTS posture_readings (
+    id INTEGER PRIMARY KEY,
+    captured_at TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    camera_mode TEXT NOT NULL,
+    face_scale_ratio REAL,
+    neck_ratio REAL,
+    head_pitch_delta_deg REAL,
+    shoulder_height_ratio REAL,
+    shoulder_tilt_delta_deg REAL,
+    bad_prob REAL,
+    label TEXT,
+    pause_reason TEXT,
+    calibration_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_posture_captured_at ON posture_readings (captured_at);
+
+CREATE TABLE IF NOT EXISTS calibrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    saved_at TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    duration_sec REAL NOT NULL,
+    sample_count INTEGER NOT NULL,
+    face_scale REAL NOT NULL,
+    neck REAL NOT NULL,
+    head_pitch_deg REAL NOT NULL,
+    shoulder_height REAL,
+    shoulder_tilt_deg REAL
+);
+"""
+
+FEATURE_COLUMNS = (
+    "face_scale_ratio",
+    "neck_ratio",
+    "head_pitch_delta_deg",
+    "shoulder_height_ratio",
+    "shoulder_tilt_delta_deg",
+)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _dt(text: str) -> datetime:
+    return datetime.fromisoformat(text)
+
+
+class Database:
+    def __init__(self, path: Path | str):
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(path), check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._lock:
+            if str(path) != ":memory:":
+                self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.executescript(SCHEMA)
+            self._conn.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    def _query(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
+        with self._lock:
+            return self._conn.execute(sql, params).fetchall()
+
+    def _write(self, sql: str, params: tuple) -> int:
+        with self._lock:
+            cur = self._conn.execute(sql, params)
+            self._conn.commit()
+            return cur.lastrowid
+
+    def count(self, table: str) -> int:
+        if table not in ("sensor_readings", "posture_readings", "calibrations"):
+            raise ValueError(table)
+        return self._query(f"SELECT COUNT(*) FROM {table}")[0][0]
+
+    # ---------- 센서 ----------
+
+    def insert_sensor(self, reading: SensorReadingIn, received_at: datetime) -> None:
+        self._write(
+            "INSERT INTO sensor_readings (received_at, device_id, co2_ppm, temperature_c, humidity_pct,"
+            " illuminance_lux, uptime_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                _iso(received_at),
+                reading.device_id,
+                reading.co2_ppm,
+                reading.temperature_c,
+                reading.humidity_pct,
+                reading.illuminance_lux,
+                reading.uptime_ms,
+            ),
+        )
+
+    def _sensor_row(self, row: sqlite3.Row) -> tuple[datetime, SensorReadingIn]:
+        reading = SensorReadingIn(
+            device_id=row["device_id"],
+            co2_ppm=row["co2_ppm"],
+            temperature_c=row["temperature_c"],
+            humidity_pct=row["humidity_pct"],
+            illuminance_lux=row["illuminance_lux"],
+            uptime_ms=row["uptime_ms"],
+        )
+        return _dt(row["received_at"]), reading
+
+    def latest_sensor(self) -> tuple[datetime, SensorReadingIn] | None:
+        rows = self._query("SELECT * FROM sensor_readings ORDER BY received_at DESC, id DESC LIMIT 1")
+        return self._sensor_row(rows[0]) if rows else None
+
+    def sensors_since(self, since: datetime) -> list[tuple[datetime, SensorReadingIn]]:
+        rows = self._query(
+            "SELECT * FROM sensor_readings WHERE received_at >= ? ORDER BY received_at, id", (_iso(since),)
+        )
+        return [self._sensor_row(r) for r in rows]
+
+    # ---------- 자세 ----------
+
+    def insert_posture(self, sample: PostureSampleIn, received_at: datetime) -> None:
+        f = sample.features
+        self._write(
+            "INSERT INTO posture_readings (captured_at, received_at, status, camera_mode, face_scale_ratio,"
+            " neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob,"
+            " label, pause_reason, calibration_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                _iso(sample.captured_at),
+                _iso(received_at),
+                sample.status.value,
+                sample.camera_mode.value,
+                *(getattr(f, c) if f else None for c in FEATURE_COLUMNS),
+                sample.bad_prob,
+                sample.label.value if sample.label else None,
+                sample.pause_reason.value if sample.pause_reason else None,
+                sample.calibration_id,
+            ),
+        )
+
+    def _posture_row(self, row: sqlite3.Row) -> PostureSampleIn:
+        features = None
+        if row["face_scale_ratio"] is not None:
+            features = PostureFeatures(**{c: row[c] for c in FEATURE_COLUMNS})
+        return PostureSampleIn(
+            captured_at=_dt(row["captured_at"]),
+            status=row["status"],
+            camera_mode=row["camera_mode"],
+            features=features,
+            bad_prob=row["bad_prob"],
+            label=row["label"],
+            pause_reason=row["pause_reason"],
+            calibration_id=row["calibration_id"],
+        )
+
+    def latest_posture(self) -> PostureSampleIn | None:
+        rows = self._query("SELECT * FROM posture_readings ORDER BY captured_at DESC, id DESC LIMIT 1")
+        return self._posture_row(rows[0]) if rows else None
+
+    def postures_since(self, since: datetime) -> list[PostureSampleIn]:
+        rows = self._query(
+            "SELECT * FROM posture_readings WHERE captured_at >= ? ORDER BY captured_at, id", (_iso(since),)
+        )
+        return [self._posture_row(r) for r in rows]
+
+    # ---------- calibration ----------
+
+    def insert_calibration(self, cal: CalibrationIn, saved_at: datetime) -> int:
+        b = cal.baseline
+        return self._write(
+            "INSERT INTO calibrations (saved_at, captured_at, duration_sec, sample_count, face_scale, neck,"
+            " head_pitch_deg, shoulder_height, shoulder_tilt_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                _iso(saved_at),
+                _iso(cal.captured_at),
+                cal.duration_sec,
+                cal.sample_count,
+                b.face_scale,
+                b.neck,
+                b.head_pitch_deg,
+                b.shoulder_height,
+                b.shoulder_tilt_deg,
+            ),
+        )
+
+    def latest_calibration(self) -> CalibrationOut | None:
+        rows = self._query("SELECT * FROM calibrations ORDER BY id DESC LIMIT 1")
+        if not rows:
+            return None
+        r = rows[0]
+        return CalibrationOut(
+            id=r["id"],
+            captured_at=_dt(r["captured_at"]),
+            duration_sec=r["duration_sec"],
+            sample_count=r["sample_count"],
+            baseline=CalibrationBaseline(
+                face_scale=r["face_scale"],
+                neck=r["neck"],
+                head_pitch_deg=r["head_pitch_deg"],
+                shoulder_height=r["shoulder_height"],
+                shoulder_tilt_deg=r["shoulder_tilt_deg"],
+            ),
+        )
