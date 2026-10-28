@@ -1,13 +1,13 @@
-"""모듈 간 데이터 형식 (초안 v0.1).
+"""모듈 간 데이터 형식 (초안 v0.2).
 
 사람이 읽는 설명은 docs/데이터형식.md, 예시 JSON은 docs/examples/에 있다.
 세 곳이 어긋나지 않도록 backend/tests/test_contract.py가 예시 JSON을 이 모델로 검증한다.
 """
 
-from datetime import datetime
 from enum import Enum
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
 class _Strict(BaseModel):
@@ -52,24 +52,52 @@ class SampleLabel(str, Enum):
     bad = "bad"
 
 
-class PostureFeatures(_Strict):
-    """calibration 기준값 대비 비율. 1.0이면 기준과 같다."""
+class PauseReason(str, Enum):
+    meeting = "meeting"
+    screen_locked = "screen_locked"
+    user = "user"
+    camera_unavailable = "camera_unavailable"
 
-    face_scale_ratio: float = Field(gt=0, description="얼굴 크기 ÷ 어깨 폭, 기준 대비")
-    neck_ratio: float = Field(gt=0, description="코–어깨선 세로 거리 ÷ 어깨 폭, 기준 대비")
-    head_pitch_delta_deg: float = Field(description="고개 숙임 각도, 기준 대비 차이(도)")
-    shoulder_height_ratio: float | None = Field(default=None, gt=0, description="화면 속 어깨 높이, 기준 대비")
+
+class PostureFeatures(_Strict):
+    """calibration 기준값과 비교한 특징값.
+
+    `_ratio`는 기준 대비 비율이라 1.0이 기준과 같고, `_delta_deg`는 기준과의 차이라 0이 기준과 같다.
+    """
+
+    face_scale_ratio: float = Field(gt=0, description="얼굴 크기 ÷ 어깨 폭, 기준 대비 비율. 화면에 다가가 목을 빼면 커진다")
+    neck_ratio: float = Field(gt=0, description="코–어깨선 세로 거리 ÷ 어깨 폭, 기준 대비 비율. 머리가 어깨 쪽으로 내려오면 작아진다")
+    head_pitch_delta_deg: float = Field(description="고개 숙임 각도, 기준과의 차이(도). 숙이면 +")
+    shoulder_height_ratio: float | None = Field(
+        default=None, gt=0, description="화면 속 어깨선의 y좌표, 기준 대비 비율. 화면 y는 위가 0이라 커지면 어깨가 내려간 것"
+    )
+    shoulder_tilt_delta_deg: float | None = Field(
+        default=None, description="어깨선 기울기, 기준과의 차이(도). 화면에서 오른쪽 어깨가 더 낮아지면 +"
+    )
 
 
 class PostureSampleIn(_Strict):
-    """한 번 분석한 결과. GOOD/WARNING/BAD 같은 시간 기반 상태는 서버가 계산한다."""
+    """한 번 분석한 결과. GOOD/WARNING/BAD 같은 시간 기반 상태는 서버가 captured_at 시간 차이로 계산한다."""
 
-    captured_at: datetime
+    captured_at: AwareDatetime
     status: PostureStatus
     camera_mode: CameraMode
     features: PostureFeatures | None = None
     bad_prob: float | None = Field(default=None, ge=0, le=1)
     label: SampleLabel | None = None
+    pause_reason: PauseReason | None = Field(default=None, description="status가 paused일 때만")
+    calibration_id: int | None = Field(default=None, ge=1, description="특징값 계산에 쓴 기준값 번호")
+
+    @model_validator(mode="after")
+    def _fields_match_status(self) -> Self:
+        if self.status is PostureStatus.ok:
+            if self.features is None:
+                raise ValueError("status가 ok이면 features가 있어야 한다")
+        elif any(v is not None for v in (self.features, self.bad_prob, self.label)):
+            raise ValueError("status가 ok가 아니면 features, bad_prob, label을 보내지 않는다")
+        if (self.status is PostureStatus.paused) != (self.pause_reason is not None):
+            raise ValueError("pause_reason은 status가 paused일 때만, 반드시 함께 보낸다")
+        return self
 
 
 # ---------- 자세 분석 프로세스 → 서버: POST /api/calibration ----------
@@ -82,13 +110,20 @@ class CalibrationBaseline(_Strict):
     neck: float = Field(gt=0)
     head_pitch_deg: float
     shoulder_height: float | None = Field(default=None, gt=0)
+    shoulder_tilt_deg: float | None = None
 
 
 class CalibrationIn(_Strict):
-    captured_at: datetime
+    captured_at: AwareDatetime
     duration_sec: float = Field(gt=0)
     sample_count: int = Field(gt=0)
     baseline: CalibrationBaseline
+
+
+class CalibrationOut(CalibrationIn):
+    """서버가 붙인 번호. 자세 샘플의 calibration_id와 비교해 기준값이 바뀌었는지 안다."""
+
+    id: int = Field(ge=1)
 
 
 # ---------- 서버 → 대시보드: GET /api/context/current ----------
@@ -140,15 +175,8 @@ class IssueType(str, Enum):
     sitting = "sitting"
 
 
-class PauseReason(str, Enum):
-    meeting = "meeting"
-    screen_locked = "screen_locked"
-    user = "user"
-    camera_unavailable = "camera_unavailable"
-
-
 class EnvironmentView(_Strict):
-    updated_at: datetime | None = None
+    updated_at: AwareDatetime | None = None
     co2_ppm: int | None = None
     co2_state: Co2State | None = None
     temperature_c: float | None = None
@@ -160,7 +188,7 @@ class EnvironmentView(_Strict):
 
 
 class PostureView(_Strict):
-    updated_at: datetime | None = None
+    updated_at: AwareDatetime | None = None
     state: PostureState = PostureState.unknown
     bad_minutes: float = 0
     features: PostureFeatures | None = None
@@ -168,12 +196,12 @@ class PostureView(_Strict):
 
 class SessionView(_Strict):
     active: bool = False
-    started_at: datetime | None = None
+    started_at: AwareDatetime | None = None
     work_minutes: float = 0
 
 
 class OutdoorView(_Strict):
-    observed_at: datetime | None = None
+    observed_at: AwareDatetime | None = None
     temperature_c: float | None = None
     humidity_pct: float | None = None
     pm25: float | None = None
@@ -194,8 +222,8 @@ class Recommendation(_Strict):
     action: str = Field(examples=["take_break_and_ventilate"])
     message: str
     reasons: list[str] = []
-    issued_at: datetime
-    cooldown_until: datetime | None = None
+    issued_at: AwareDatetime
+    cooldown_until: AwareDatetime | None = None
 
 
 class ModeView(_Strict):
@@ -205,7 +233,7 @@ class ModeView(_Strict):
 
 
 class ContextOut(_Strict):
-    generated_at: datetime
+    generated_at: AwareDatetime
     environment: EnvironmentView
     posture: PostureView
     session: SessionView
@@ -213,3 +241,14 @@ class ContextOut(_Strict):
     issues: list[Issue] = []
     recommendation: Recommendation | None = None
     mode: ModeView = ModeView()
+
+
+# ---------- 서버 → 대시보드: GET /api/environment/history ----------
+
+
+class EnvironmentPoint(_Strict):
+    received_at: AwareDatetime
+    co2_ppm: int | None = None
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
+    illuminance_lux: float | None = None

@@ -6,8 +6,10 @@
     "face_scale_ratio": 1.12,
     "neck_ratio": 0.86,
     "head_pitch_delta_deg": 13.5,
-    "shoulder_height_ratio": 0.97
+    "shoulder_height_ratio": 0.97,
+    "shoulder_tilt_delta_deg": 1.5
   },
   "bad_prob": 0.74,
-  "label": "bad"
+  "label": "bad",
+  "calibration_id": 1
 }

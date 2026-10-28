@@ -8,6 +8,7 @@ export interface PostureFeatures {
   neck_ratio: number
   head_pitch_delta_deg: number
   shoulder_height_ratio: number | null
+  shoulder_tilt_delta_deg: number | null
 }
 
 export interface EnvironmentView {

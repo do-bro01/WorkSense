@@ -19,7 +19,8 @@
       "face_scale_ratio": 1.15,
       "neck_ratio": 0.82,
       "head_pitch_delta_deg": 15.0,
-      "shoulder_height_ratio": 0.95
+      "shoulder_height_ratio": 0.95,
+      "shoulder_tilt_delta_deg": 2.0
     }
   },
   "session": {
@@ -38,14 +39,33 @@
     "stale": false
   },
   "issues": [
-    {"type": "posture", "severity": "bad", "since_min": 18, "trend": "worsening"},
-    {"type": "co2", "severity": "warning", "since_min": 20, "trend": "worsening"},
-    {"type": "sitting", "severity": "warning", "since_min": 112, "trend": "steady"}
+    {
+      "type": "posture",
+      "severity": "bad",
+      "since_min": 18,
+      "trend": "worsening"
+    },
+    {
+      "type": "co2",
+      "severity": "warning",
+      "since_min": 20,
+      "trend": "worsening"
+    },
+    {
+      "type": "sitting",
+      "severity": "warning",
+      "since_min": 112,
+      "trend": "steady"
+    }
   ],
   "recommendation": {
     "action": "take_break_and_ventilate",
     "message": "지금 일어나서 창문을 열고 5분 쉬세요.",
-    "reasons": ["나쁜 자세 18분 지속", "CO2 1,450ppm 상승 중", "작업 1시간 52분"],
+    "reasons": [
+      "나쁜 자세 18분 지속",
+      "CO2 1,450ppm 상승 중",
+      "작업 1시간 52분"
+    ],
     "issued_at": "2026-10-28T15:52:00+09:00",
     "cooldown_until": "2026-10-28T16:22:00+09:00"
   },
