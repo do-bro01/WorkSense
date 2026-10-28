@@ -223,6 +223,7 @@ class OutdoorView(_Strict):
 class Issue(_Strict):
     type: IssueType
     severity: Severity
+    state: str | None = Field(default=None, description="그 지표의 상태 이름 (예: temperature의 high, light의 dark)")
     since_min: float = Field(ge=0)
     trend: Trend = Trend.steady
 

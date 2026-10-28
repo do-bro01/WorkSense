@@ -22,3 +22,10 @@ class EnvironmentMonitor:
 
     def state(self, metric: str) -> str | None:
         return self.trackers[metric].state
+
+    def since(self, metric: str) -> datetime | None:
+        return self.trackers[metric].since
+
+    def smoothed(self, metric: str) -> float | None:
+        """상태 판단에 쓰는 평활화(EMA) 값."""
+        return self.trackers[metric].value

@@ -48,6 +48,7 @@ export interface SessionView {
 export interface Issue {
   type: 'posture' | 'co2' | 'temperature' | 'humidity' | 'light' | 'sitting'
   severity: 'caution' | 'warning' | 'bad'
+  state: string | null
   since_min: number
   trend: 'improving' | 'steady' | 'worsening'
 }

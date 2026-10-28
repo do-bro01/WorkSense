@@ -19,6 +19,21 @@ const STATE_LABELS: Record<string, string> = {
   unknown: '확인 중',
 }
 
+const ISSUE_LABELS: Record<string, string> = {
+  posture: '자세',
+  co2: 'CO2',
+  temperature: '온도',
+  humidity: '습도',
+  light: '조도',
+  sitting: '연속 착석',
+}
+
+const SEVERITY_LABELS: Record<string, string> = {
+  caution: '주의',
+  warning: '경고',
+  bad: '나쁨',
+}
+
 function label(state: string | null | undefined) {
   return state ? `(${STATE_LABELS[state] ?? state})` : ''
 }
@@ -113,7 +128,24 @@ export default function App() {
 
       <section>
         <h2>권고</h2>
-        <p>{context?.recommendation?.message ?? '아직 권고가 없습니다.'}</p>
+        {context?.recommendation ? (
+          <>
+            <p className="recommendation">{context.recommendation.message}</p>
+            <p className="reasons">{context.recommendation.reasons.join(' · ')}</p>
+          </>
+        ) : (
+          <p>{context?.mode.paused ? '일시정지 중이라 권고를 보류합니다.' : '지금은 권고가 없습니다.'}</p>
+        )}
+        {context && context.issues.length > 0 && (
+          <ul className="issues">
+            {context.issues.map((issue) => (
+              <li key={issue.type}>
+                {ISSUE_LABELS[issue.type]} · {SEVERITY_LABELS[issue.severity]}
+                {issue.trend === 'worsening' ? ' · 악화 중' : ''}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <footer>마지막 갱신: {context ? new Date(context.generated_at).toLocaleTimeString() : '-'}</footer>

@@ -242,3 +242,42 @@ def test_long_session_survives_restart_without_duplicates(db_path, clock):
     assert len(second.get("/api/sessions").json()) == 1
     third = TestClient(create_app(db_path=db_path, clock=clock))  # 재생 중 같은 세션이 다시 끝나도
     assert len(third.get("/api/sessions").json()) == 1
+
+
+# ---------- Context Engine ----------
+
+
+def test_figure2_scenario_gives_one_combined_action(client, clock):
+    # 기획서 그림 2: 자세가 나빠지고 CO2가 오르면 경고 2개 대신 행동 1개
+    client.post("/api/sensors", json=sensor(co2=700))
+    post_posture(client, clock, GOOD_F)
+    for _ in range(60):  # 5초 간격 5분
+        clock.advance(5)
+        client.post("/api/sensors", json=sensor(co2=1700))
+        post_posture(client, clock, BAD_F)
+    clock.advance(1)
+    body = client.get("/api/context/current").json()
+
+    types = {i["type"] for i in body["issues"]}
+    assert {"posture", "co2"} <= types
+    rec = body["recommendation"]
+    assert rec["action"] == "take_break_and_ventilate"
+    assert rec["message"] == "지금 일어나서 창문을 열고 5분 쉬세요."
+    assert any("CO2" in r for r in rec["reasons"])
+    # 권고는 대시보드 조회가 아니라 데이터가 들어올 때 이미 만들어졌다
+    assert rec["issued_at"] < body["generated_at"]
+
+
+def test_no_recommendation_while_paused(client, clock):
+    client.post("/api/sensors", json=sensor(co2=700))
+    post_posture(client, clock, GOOD_F)
+    for _ in range(60):
+        clock.advance(5)
+        client.post("/api/sensors", json=sensor(co2=1700))
+        payload = {"captured_at": clock().isoformat(), "status": "paused", "camera_mode": "continuous",
+                   "pause_reason": "meeting"}
+        client.post("/api/posture", json=payload)
+    body = client.get("/api/context/current").json()
+    assert body["mode"]["paused"] is True
+    assert body["recommendation"] is None
+    assert any(i["type"] == "co2" for i in body["issues"]), "문제 목록은 보여주되 권고는 보류한다"

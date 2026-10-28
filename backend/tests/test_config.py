@@ -63,3 +63,25 @@ def test_session_config_loads_and_validates(tmp_path):
     path.write_text("break_after_sec: 2000\nend_after_sec: 1800\nmax_gap_sec: 90\n")
     with pytest.raises(ValueError):
         load_session_rule(path)
+
+
+def test_context_config_loads():
+    from backend.app.config import load_context_config
+
+    cfg = load_context_config()
+    assert cfg.rules[0].action == "take_break_and_ventilate"
+    assert len({r.id for r in cfg.rules}) == len(cfg.rules)
+    assert cfg.issues.sitting_warning_min == 100
+
+
+def test_context_config_rejects_unknown_issue_type(tmp_path):
+    from backend.app.config import load_context_config
+
+    path = tmp_path / "context.yaml"
+    path.write_text(
+        "issues: {sitting_caution_min: 50, sitting_warning_min: 100, co2_trend_window_min: 10, co2_trend_ppm_per_min: 3}\n"
+        "notify: {global_cooldown_min: 10}\n"
+        "rules:\n  - {id: x, action: y, message: z, cooldown_min: 1, require: [{type: noise}]}\n"
+    )
+    with pytest.raises(ValueError):
+        load_context_config(path)

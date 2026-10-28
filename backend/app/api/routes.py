@@ -18,6 +18,7 @@ from backend.app.schemas import (
     SessionRecord,
     SessionView,
 )
+from backend.app.services.context import ContextService
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
 from backend.app.services.session import SessionMonitor
@@ -43,6 +44,10 @@ def _session(request: Request) -> SessionMonitor:
     return request.app.state.session
 
 
+def _context(request: Request) -> ContextService:
+    return request.app.state.context
+
+
 def _now(request: Request) -> datetime:
     return request.app.state.clock()
 
@@ -66,6 +71,8 @@ def receive_sensors(reading: SensorReadingIn, request: Request) -> dict:
     received_at = _now(request)
     _db(request).insert_sensor(reading, received_at)
     _env(request).update(received_at, reading)
+    # 대시보드를 열어 두지 않아도 데이터가 들어올 때마다 판단한다
+    _context(request).evaluate(received_at)
     return {"received_at": received_at}
 
 
@@ -75,6 +82,7 @@ def receive_posture(sample: PostureSampleIn, request: Request) -> dict:
     db.insert_posture(sample, _now(request))
     state, bad = _posture(request).update(sample)
     _session(request).update(sample, state, bad)
+    _context(request).evaluate(_now(request))
     # 자세 분석 프로세스는 이 번호가 자기가 쓰는 기준값 번호와 다르면 기준값을 다시 받는다.
     latest = db.latest_calibration()
     return {"received_at": _now(request), "latest_calibration_id": latest.id if latest else None}
@@ -122,11 +130,9 @@ def recent_sessions(request: Request, limit: int = Query(20, ge=1, le=200)) -> l
 
 @router.get("/context/current")
 def current_context(request: Request) -> ContextOut:
-    # 이슈와 권고는 Context Engine을 만들면서 채운다.
     db, env, pm, now = _db(request), _env(request), _posture(request), _now(request)
-    sm = _session(request)
-    sm.close_if_idle(now)
-    snap, stats = sm.view(now)
+    result = _context(request).evaluate(now)  # 끝난 세션 정리도 여기서 한다
+    snap, stats = _session(request).view(now)
 
     latest = db.latest_sensor()
     received_at, sensor = latest if latest else (None, None)
@@ -160,6 +166,8 @@ def current_context(request: Request) -> ContextOut:
         generated_at=now,
         environment=environment,
         posture=posture,
+        issues=result.issues,
+        recommendation=result.current,
         session=SessionView(
             active=snap.active,
             started_at=snap.started_at,
