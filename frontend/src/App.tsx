@@ -3,6 +3,26 @@ import type { ContextOut } from './types'
 
 const POLL_MS = 2000
 
+// 서버의 상태 값(소문자 영어)을 화면 표기로 바꾼다.
+const STATE_LABELS: Record<string, string> = {
+  normal: '정상',
+  caution: '주의',
+  ventilate: '환기 권장',
+  low: '낮음',
+  ok: '적정',
+  high: '높음',
+  dark: '어두움',
+  bright: '과도함',
+  good: 'GOOD',
+  warning: 'WARNING',
+  bad: 'BAD',
+  unknown: '확인 중',
+}
+
+function label(state: string | null | undefined) {
+  return state ? `(${STATE_LABELS[state] ?? state})` : ''
+}
+
 // 뼈대 단계 화면: 서버에서 받은 값이 이어지는지 확인하는 용도다.
 // 실제 대시보드 디자인(docs/figures/fig1, fig2)은 다음 단계에서 만든다.
 export default function App() {
@@ -44,13 +64,13 @@ export default function App() {
         <h2>환경</h2>
         <dl>
           <dt>CO2</dt>
-          <dd>{env?.co2_ppm ?? '-'} ppm</dd>
+          <dd>{env?.co2_ppm ?? '-'} ppm {label(env?.co2_state)}</dd>
           <dt>온도</dt>
-          <dd>{env?.temperature_c ?? '-'} °C</dd>
+          <dd>{env?.temperature_c ?? '-'} °C {label(env?.temperature_state)}</dd>
           <dt>습도</dt>
-          <dd>{env?.humidity_pct ?? '-'} %</dd>
+          <dd>{env?.humidity_pct ?? '-'} % {label(env?.humidity_state)}</dd>
           <dt>조도</dt>
-          <dd>{env?.illuminance_lux ?? '-'} lux</dd>
+          <dd>{env?.illuminance_lux ?? '-'} lux {label(env?.light_state)}</dd>
         </dl>
       </section>
 
@@ -58,7 +78,9 @@ export default function App() {
         <h2>자세</h2>
         <dl>
           <dt>상태</dt>
-          <dd>{posture?.state ?? '-'}</dd>
+          <dd>{posture ? STATE_LABELS[posture.state] : '-'}</dd>
+          <dt>나쁜 자세 누적</dt>
+          <dd>{posture?.bad_minutes ?? 0}분</dd>
           <dt>화면 접근도</dt>
           <dd>{posture?.features?.face_scale_ratio ?? '-'}</dd>
           <dt>고개 숙임 (기준 대비)</dt>

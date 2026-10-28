@@ -183,7 +183,10 @@
 바른 자세 일정 시간 유지 → GOOD 복귀
 ```
 
-- 상태는 **서버의 analysis 모듈**이 계산한다. 자세 분석 프로세스는 한 번의 분류 결과만 보낸다.
+- 상태는 **서버의 analysis 모듈**(`backend/app/analysis/posture.py`)이 계산한다. 자세 분석 프로세스는 한 번의 분류 결과만 보낸다. 기준 시간은 `backend/config/posture.yaml`에 있다.
+- 한 번의 샘플이 나쁜 자세인지는 분류기 `label` → `bad_prob` → 특징값 규칙 순서로 정한다. 특징값 규칙은 분류기 학습 전 임시 판정이자, 평가에서 분류기와 비교하는 기준 방식이다.
+- 자리 비움(사람 없음이 `absent_after_sec` 10초 이상 이어짐)·일시정지·카메라 없음, 또는 샘플 간격이 `max_gap_sec`(90초)를 넘으면 처음부터 다시 센다. 카메라가 한두 프레임 사람을 놓친 것은 무시한다.
+- 마지막 샘플이 `stale_sec`(90초)보다 오래되면 `unknown`으로 표시한다.
 - 시간 조건은 **샘플 개수가 아니라 `captured_at` 시간 차이**로 계산한다. 가끔 켜기 모드는 30초에 샘플이 1~6개뿐이라 개수로 세면 모드마다 결과가 달라진다.
 - 1~2프레임의 이상값으로 상태가 바뀌면 안 된다. 물 마시기처럼 잠깐 하는 동작은 시간 조건으로 걸러낸다.
 - JSON 값은 소문자(`good`, `warning`, `bad`)다. 화면에 보이는 표기는 대시보드가 정한다.
@@ -282,15 +285,18 @@
 
 ### 테이블
 
-| 테이블 | 주요 컬럼 |
-| --- | --- |
-| `sensor_readings` | id, timestamp, co2, temperature, humidity, illuminance |
-| `posture_readings` | id, captured_at, status, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, calibration_id |
-| `work_sessions` | id, start_time, end_time, total_work_min, bad_posture_min, warning_posture_min, avg_co2, max_co2, avg_temperature |
-| `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min |
-| `calibrations` | id, timestamp, baseline 특징값 |
-| `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name |
+| 테이블 | 주요 컬럼 | 상태 |
+| --- | --- | --- |
+| `sensor_readings` | id, received_at, device_id, co2_ppm, temperature_c, humidity_pct, illuminance_lux, uptime_ms | 구현 |
+| `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
+| `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, neck, head_pitch_deg, shoulder_height, shoulder_tilt_deg | 구현 |
+| `work_sessions` | id, start_time, end_time, total_work_min, bad_posture_min, warning_posture_min, avg_co2, max_co2, avg_temperature | 예정 |
+| `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min | 예정 |
+| `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name | 예정 (P1) |
 
+- 구현은 `backend/app/database/db.py`(표준 `sqlite3`)에 있다. 파일 위치는 기본 `data/worksense.db`이고 `WORKSENSE_DB_PATH`로 바꾼다.
+- 시각은 UTC ISO 8601 문자열로 저장한다.
+- 서버를 다시 켜면 최근 30분 센서 기록을 재생해 환경 상태를 복원한다.
 - 자세 데이터는 초당 1~2회로 저장한다. 30fps 그대로 저장하지 않는다.
 - 필요성이 확인되기 전까지 테이블을 더 나누지 않는다.
 

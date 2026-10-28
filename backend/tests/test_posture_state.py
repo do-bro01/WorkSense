@@ -1,0 +1,171 @@
+"""자세 상태 판정 (PROJECT_GUIDE.md 7장 상태 판정, docs/데이터형식.md 2번).
+
+시간 조건은 샘플 개수가 아니라 captured_at 시간 차이로 센다.
+"""
+
+from datetime import datetime, timedelta, timezone
+
+from backend.app.analysis.posture import (
+    ClassifyRule,
+    PostureRule,
+    PostureTracker,
+    is_bad_sample,
+)
+from backend.app.schemas import PostureSampleIn
+
+T0 = datetime(2026, 10, 28, 5, 0, tzinfo=timezone.utc)
+
+RULE = PostureRule(
+    warning_after_sec=30,
+    bad_after_sec=180,
+    recover_sec=10,
+    max_gap_sec=90,
+    absent_after_sec=10,
+    classify=ClassifyRule(
+        bad_prob_threshold=0.5,
+        face_scale_ratio_max=1.10,
+        neck_ratio_min=0.90,
+        head_pitch_delta_deg_max=12,
+    ),
+)
+
+GOOD_F = {"face_scale_ratio": 1.0, "neck_ratio": 1.0, "head_pitch_delta_deg": 2.0}
+BAD_F = {"face_scale_ratio": 1.15, "neck_ratio": 0.85, "head_pitch_delta_deg": 14.0}
+
+
+def s(sec: float, kind: str = "good", **kw) -> PostureSampleIn:
+    base = {"captured_at": T0 + timedelta(seconds=sec), "camera_mode": "continuous"}
+    if kind in ("good", "bad"):
+        base |= {"status": "ok", "features": GOOD_F if kind == "good" else BAD_F}
+    elif kind == "paused":
+        base |= {"status": "paused", "pause_reason": "user"}
+    else:
+        base |= {"status": kind}
+    return PostureSampleIn.model_validate(base | kw)
+
+
+def run(samples) -> PostureTracker:
+    tr = PostureTracker(RULE)
+    for x in samples:
+        tr.update(x)
+    return tr
+
+
+# ---------- 한 번의 분류 ----------
+
+
+def test_label_has_priority_over_everything():
+    assert is_bad_sample(s(0, "good", label="bad", bad_prob=0.1), RULE.classify) is True
+
+
+def test_bad_prob_is_used_when_no_label():
+    assert is_bad_sample(s(0, "good", bad_prob=0.8), RULE.classify) is True
+    assert is_bad_sample(s(0, "bad", bad_prob=0.2), RULE.classify) is False
+
+
+def test_rule_on_features_when_no_classifier_output():
+    assert is_bad_sample(s(0, "good"), RULE.classify) is False
+    assert is_bad_sample(s(0, "bad"), RULE.classify) is True
+    # 지표 하나만 넘어도 나쁜 자세로 본다
+    only_pitch = GOOD_F | {"head_pitch_delta_deg": 13.0}
+    assert is_bad_sample(s(0, "good", features=only_pitch), RULE.classify) is True
+
+
+def test_non_ok_sample_has_no_classification():
+    assert is_bad_sample(s(0, "no_person"), RULE.classify) is None
+
+
+# ---------- 상태 전환 ----------
+
+
+def test_starts_unknown_then_good():
+    tr = PostureTracker(RULE)
+    assert tr.state == "unknown"
+    tr.update(s(0))
+    assert tr.state == "good"
+
+
+def test_warning_after_30_seconds_of_bad():
+    # 나쁜 자세가 1초에 시작했으므로 31초가 되면 30초 지속
+    assert run([s(0)] + [s(t, "bad") for t in range(1, 32)]).state == "warning"
+    assert run([s(0)] + [s(t, "bad") for t in range(1, 31)]).state == "good", "29초 지속은 아직 WARNING이 아니다"
+
+
+def test_bad_after_three_minutes():
+    tr = run([s(0)] + [s(t, "bad") for t in range(1, 182)])
+    assert tr.state == "bad"
+
+
+def test_sparse_samples_use_time_not_count():
+    # 가끔 켜기(10초 간격): 샘플 4개만으로도 30초가 지나면 WARNING
+    tr = run([s(0), s(10, "bad"), s(20, "bad"), s(30, "bad"), s(40, "bad")])
+    assert tr.state == "warning"
+
+
+def test_short_good_blip_does_not_reset_bad_streak():
+    samples = [s(0)] + [s(t, "bad") for t in range(1, 20)]
+    samples += [s(20), s(21)]  # 2초 동안 바른 자세 (물 마시기 등)
+    samples += [s(t, "bad") for t in range(22, 35)]
+    assert run(samples).state == "warning"
+
+
+def test_good_for_recover_time_returns_to_good():
+    samples = [s(0)] + [s(t, "bad") for t in range(1, 60)]
+    samples += [s(t) for t in range(60, 71)]  # 10초 바른 자세
+    assert run(samples).state == "good"
+
+
+def test_single_bad_frame_never_reaches_warning():
+    samples = [s(0), s(1, "bad")] + [s(t) for t in range(2, 60)]
+    assert run(samples).state == "good"
+
+
+# ---------- 자리 비움, 일시정지, 공백 ----------
+
+
+def test_brief_no_person_frame_is_ignored():
+    # 카메라가 한두 프레임 사람을 놓쳐도 상태와 나쁜 자세 시간이 유지된다.
+    samples = [s(0)] + [s(t, "bad") for t in range(1, 20)] + [s(20, "no_person")]
+    samples += [s(t, "bad") for t in range(21, 35)]
+    tr = run(samples)
+    assert tr.state == "warning"
+
+
+def test_no_person_for_absent_time_resets_and_shows_unknown():
+    samples = [s(0)] + [s(t, "bad") for t in range(1, 40)]
+    samples += [s(t, "no_person") for t in range(40, 51)]  # 10초 이상 자리 비움
+    tr = run(samples)
+    assert tr.state == "unknown"
+    tr.update(s(60, "bad"))
+    assert tr.state == "good", "돌아온 뒤에는 처음부터 다시 센다"
+
+
+def test_paused_shows_unknown():
+    tr = run([s(0), s(5, "paused")])
+    assert tr.state == "unknown"
+
+
+def test_long_gap_restarts_counting():
+    samples = [s(0)] + [s(t, "bad") for t in range(1, 25)] + [s(200, "bad"), s(210, "bad")]
+    assert run(samples).state == "good"
+
+
+def test_out_of_order_sample_is_ignored():
+    tr = run([s(0), s(10)])
+    tr.update(s(5, "bad"))
+    assert tr.state == "good"
+    assert tr.last_at == T0 + timedelta(seconds=10)
+
+
+# ---------- 누적 시간 ----------
+
+
+def test_bad_seconds_accumulate_only_while_bad():
+    samples = [s(0)] + [s(t, "bad") for t in range(1, 61)] + [s(t) for t in range(61, 80)]
+    tr = run(samples)
+    assert 59 <= tr.bad_seconds <= 61
+
+
+def test_state_since_marks_last_change():
+    tr = run([s(0)] + [s(t, "bad") for t in range(1, 40)])
+    assert tr.since == T0 + timedelta(seconds=31)

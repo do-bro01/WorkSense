@@ -1,11 +1,13 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from backend.app.database.db import Database
 from backend.app.schemas import (
     CalibrationIn,
     CalibrationOut,
     ContextOut,
+    EnvironmentPoint,
     EnvironmentView,
     ModeView,
     PauseReason,
@@ -15,66 +17,120 @@ from backend.app.schemas import (
     SensorReadingIn,
     SessionView,
 )
-from backend.app.store import store
+from backend.app.services.environment import EnvironmentMonitor
+from backend.app.services.posture import PostureMonitor
 
 router = APIRouter(prefix="/api")
 
+MAX_HISTORY_MINUTES = 24 * 60
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+
+def _db(request: Request) -> Database:
+    return request.app.state.db
+
+
+def _env(request: Request) -> EnvironmentMonitor:
+    return request.app.state.environment
+
+
+def _posture(request: Request) -> PostureMonitor:
+    return request.app.state.posture
+
+
+def _now(request: Request) -> datetime:
+    return request.app.state.clock()
 
 
 @router.get("/health")
-def health() -> dict:
-    return {"status": "ok", "time": _now(), "received": store.counts}
+def health(request: Request) -> dict:
+    db = _db(request)
+    return {
+        "status": "ok",
+        "time": _now(request),
+        "stored": {
+            "sensor": db.count("sensor_readings"),
+            "posture": db.count("posture_readings"),
+            "calibration": db.count("calibrations"),
+        },
+    }
 
 
 @router.post("/sensors", status_code=status.HTTP_202_ACCEPTED)
-def receive_sensors(reading: SensorReadingIn) -> dict:
-    store.sensor = reading
-    store.sensor_received_at = _now()
-    store.counts["sensor"] += 1
-    return {"received_at": store.sensor_received_at}
+def receive_sensors(reading: SensorReadingIn, request: Request) -> dict:
+    received_at = _now(request)
+    _db(request).insert_sensor(reading, received_at)
+    _env(request).update(received_at, reading)
+    return {"received_at": received_at}
 
 
 @router.post("/posture", status_code=status.HTTP_202_ACCEPTED)
-def receive_posture(sample: PostureSampleIn) -> dict:
-    store.posture = sample
-    store.counts["posture"] += 1
+def receive_posture(sample: PostureSampleIn, request: Request) -> dict:
+    db = _db(request)
+    db.insert_posture(sample, _now(request))
+    _posture(request).update(sample)
     # 자세 분석 프로세스는 이 번호가 자기가 쓰는 기준값 번호와 다르면 기준값을 다시 받는다.
-    latest_id = store.calibration.id if store.calibration else None
-    return {"received_at": _now(), "latest_calibration_id": latest_id}
+    latest = db.latest_calibration()
+    return {"received_at": _now(request), "latest_calibration_id": latest.id if latest else None}
 
 
 @router.post("/calibration", status_code=status.HTTP_201_CREATED)
-def save_calibration(calibration: CalibrationIn) -> dict:
-    next_id = store.calibration.id + 1 if store.calibration else 1
-    store.calibration = CalibrationOut(id=next_id, **calibration.model_dump())
-    return {"id": next_id, "saved_at": _now()}
+def save_calibration(calibration: CalibrationIn, request: Request) -> dict:
+    saved_at = _now(request)
+    new_id = _db(request).insert_calibration(calibration, saved_at)
+    return {"id": new_id, "saved_at": saved_at}
 
 
 @router.get("/calibration/latest")
-def latest_calibration() -> CalibrationOut:
-    if store.calibration is None:
+def latest_calibration(request: Request) -> CalibrationOut:
+    latest = _db(request).latest_calibration()
+    if latest is None:
         raise HTTPException(status_code=404, detail="저장된 calibration이 없습니다")
-    return store.calibration
+    return latest
+
+
+@router.get("/environment/history")
+def environment_history(
+    request: Request, minutes: int = Query(60, ge=1, le=MAX_HISTORY_MINUTES)
+) -> list[EnvironmentPoint]:
+    since = _now(request) - timedelta(minutes=minutes)
+    return [
+        EnvironmentPoint(received_at=t, **r.model_dump(include={"co2_ppm", "temperature_c", "humidity_pct", "illuminance_lux"}))
+        for t, r in _db(request).sensors_since(since)
+    ]
+
+
+@router.get("/posture/history")
+def posture_history(
+    request: Request, minutes: int = Query(60, ge=1, le=MAX_HISTORY_MINUTES)
+) -> list[PostureSampleIn]:
+    return _db(request).postures_since(_now(request) - timedelta(minutes=minutes))
 
 
 @router.get("/context/current")
-def current_context() -> ContextOut:
-    # 뼈대 단계: 최근 수신값을 그대로 보여준다.
-    # 환경·자세 상태 판정, 세션, 권고는 analysis 모듈을 만들면서 채운다.
-    sensor = store.sensor
+def current_context(request: Request) -> ContextOut:
+    # 세션, 이슈, 권고는 해당 모듈을 만들면서 채운다.
+    db, env, pm, now = _db(request), _env(request), _posture(request), _now(request)
+
+    latest = db.latest_sensor()
+    received_at, sensor = latest if latest else (None, None)
     environment = EnvironmentView(
-        updated_at=store.sensor_received_at,
+        updated_at=received_at,
         co2_ppm=sensor.co2_ppm if sensor else None,
+        co2_state=env.state("co2_ppm"),
         temperature_c=sensor.temperature_c if sensor else None,
+        temperature_state=env.state("temperature_c"),
         humidity_pct=sensor.humidity_pct if sensor else None,
+        humidity_state=env.state("humidity_pct"),
         illuminance_lux=sensor.illuminance_lux if sensor else None,
+        light_state=env.state("illuminance_lux"),
     )
-    sample = store.posture
+
+    sample = db.latest_posture()
     posture = PostureView(
         updated_at=sample.captured_at if sample else None,
+        state=pm.state(now),
+        since=pm.since(now),
+        bad_minutes=pm.bad_minutes,
         features=sample.features if sample else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
@@ -82,8 +138,9 @@ def current_context() -> ContextOut:
         mode = ModeView(paused=True, pause_reason=sample.pause_reason, camera_mode=sample.camera_mode)
     elif sample and sample.status is PostureStatus.camera_unavailable:
         mode = ModeView(paused=True, pause_reason=PauseReason.camera_unavailable, camera_mode=sample.camera_mode)
+
     return ContextOut(
-        generated_at=_now(),
+        generated_at=now,
         environment=environment,
         posture=posture,
         session=SessionView(),

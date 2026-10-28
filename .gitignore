@@ -22,3 +22,6 @@ dist/
 
 # ESP32 비밀 정보
 esp32/include/secrets.h
+
+# 로컬 데이터 (SQLite 파일과 WAL 파일)
+data/

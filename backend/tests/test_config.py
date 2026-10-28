@@ -1,0 +1,53 @@
+import pytest
+
+from backend.app.config import METRICS, load_environment_rules
+
+
+def test_default_config_loads_every_metric():
+    rules = load_environment_rules()
+    assert set(rules) == set(METRICS)
+    assert [b.name for b in rules["co2_ppm"].bands] == ["normal", "caution", "ventilate"]
+    assert rules["co2_ppm"].bands[1].lower == 1000
+
+
+def test_state_names_match_schema_enums():
+    # 설정 파일의 상태 이름이 API 응답 형식(EnvironmentView)의 값과 같아야 한다.
+    from backend.app.schemas import Co2State, LevelState, LightState
+
+    rules = load_environment_rules()
+    expected = {
+        "co2_ppm": {s.value for s in Co2State},
+        "temperature_c": {s.value for s in LevelState},
+        "humidity_pct": {s.value for s in LevelState},
+        "illuminance_lux": {s.value for s in LightState},
+    }
+    for metric, names in expected.items():
+        assert {b.name for b in rules[metric].bands} == names
+
+
+def test_missing_metric_is_an_error(tmp_path):
+    path = tmp_path / "env.yaml"
+    path.write_text("co2_ppm:\n  bands: [[normal, null]]\n  hysteresis: 0\n  sustain_sec: 0\n  ema_tau_sec: 0\n")
+    with pytest.raises(ValueError):
+        load_environment_rules(path)
+
+
+def test_posture_config_loads():
+    from backend.app.config import load_posture_rule
+
+    rule, stale_sec = load_posture_rule()
+    assert rule.warning_after_sec < rule.bad_after_sec
+    assert stale_sec > 0
+    assert rule.classify.bad_prob_threshold == 0.5
+
+
+def test_posture_config_rejects_warning_after_bad(tmp_path):
+    from backend.app.config import load_posture_rule
+
+    path = tmp_path / "posture.yaml"
+    path.write_text(
+        "state: {warning_after_sec: 200, bad_after_sec: 100, recover_sec: 10, max_gap_sec: 90, absent_after_sec: 10, stale_sec: 90}\n"
+        "classification: {bad_prob_threshold: 0.5, rule: {face_scale_ratio_max: 1.1, neck_ratio_min: 0.9, head_pitch_delta_deg_max: 12}}\n"
+    )
+    with pytest.raises(ValueError):
+        load_posture_rule(path)

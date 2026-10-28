@@ -190,7 +190,8 @@ class EnvironmentView(_Strict):
 class PostureView(_Strict):
     updated_at: AwareDatetime | None = None
     state: PostureState = PostureState.unknown
-    bad_minutes: float = 0
+    since: AwareDatetime | None = Field(default=None, description="현재 상태가 된 시각")
+    bad_minutes: float = Field(default=0, description="나쁜 자세로 보낸 누적 분")
     features: PostureFeatures | None = None
 
 
@@ -241,3 +242,14 @@ class ContextOut(_Strict):
     issues: list[Issue] = []
     recommendation: Recommendation | None = None
     mode: ModeView = ModeView()
+
+
+# ---------- 서버 → 대시보드: GET /api/environment/history ----------
+
+
+class EnvironmentPoint(_Strict):
+    received_at: AwareDatetime
+    co2_ppm: int | None = None
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
+    illuminance_lux: float | None = None

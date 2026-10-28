@@ -1,0 +1,35 @@
+# 환경 상태 판정 기준 (PROJECT_GUIDE.md 6장)
+#
+# 모두 초기값이다. 센서가 도착하면 실제 측정값을 보고 조정한다.
+# bands: [상태 이름, 이 값 이상이면 이 상태] 를 낮은 순서로 적는다. 첫 상태는 null.
+# hysteresis: 현재 상태에서 내려가려면 경계보다 이만큼 더 내려가야 한다 (경계 근처에서 상태가 깜빡이지 않게).
+# sustain_sec: 새 상태가 이 시간 이상 이어져야 상태를 바꾼다 (순간값으로 경고하지 않게).
+# ema_tau_sec: 지수 이동평균 시간 상수. 클수록 천천히 따라간다. 0이면 평활화하지 않는다.
+
+co2_ppm:
+  # 1000: 다중이용시설 CO2 유지기준. 1500: 환기 권장 경계(임시값)
+  bands: [[normal, null], [caution, 1000], [ventilate, 1500]]
+  hysteresis: 50
+  sustain_sec: 120
+  ema_tau_sec: 30
+
+temperature_c:
+  # 임시값. 계절과 개인차가 커서 실측 후 조정한다
+  bands: [[low, null], [ok, 20], [high, 26]]
+  hysteresis: 0.5
+  sustain_sec: 300
+  ema_tau_sec: 60
+
+humidity_pct:
+  # 임시값. 흔히 쓰는 쾌적 범위 30~60%
+  bands: [[low, null], [ok, 30], [high, 60]]
+  hysteresis: 2
+  sustain_sec: 300
+  ema_tau_sec: 60
+
+illuminance_lux:
+  # 임시값. 책상 작업 기준으로 BH1750 위치를 정한 뒤 조정한다
+  bands: [[dark, null], [ok, 300], [bright, 2000]]
+  hysteresis: 30
+  sustain_sec: 60
+  ema_tau_sec: 10
