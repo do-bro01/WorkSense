@@ -186,6 +186,13 @@ class Database:
         )
         return [self._sensor_row(r) for r in rows]
 
+    def sensors_between(self, start: datetime, end: datetime) -> list[tuple[datetime, SensorReadingIn]]:
+        rows = self._query(
+            "SELECT * FROM sensor_readings WHERE received_at >= ? AND received_at <= ? ORDER BY received_at, id",
+            (_iso(start), _iso(end)),
+        )
+        return [self._sensor_row(r) for r in rows]
+
     # ---------- 자세 ----------
 
     def insert_posture(self, sample: PostureSampleIn, received_at: datetime) -> None:
@@ -221,6 +228,13 @@ class Database:
             pause_reason=row["pause_reason"],
             calibration_id=row["calibration_id"],
         )
+
+    def postures_between(self, start: datetime, end: datetime) -> list[PostureSampleIn]:
+        rows = self._query(
+            "SELECT * FROM posture_readings WHERE captured_at >= ? AND captured_at <= ? ORDER BY captured_at, id",
+            (_iso(start), _iso(end)),
+        )
+        return [self._posture_row(r) for r in rows]
 
     def latest_posture(self) -> PostureSampleIn | None:
         rows = self._query("SELECT * FROM posture_readings ORDER BY captured_at DESC, id DESC LIMIT 1")

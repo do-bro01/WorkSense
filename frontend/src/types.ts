@@ -65,6 +65,7 @@ export interface ModeView {
   paused: boolean
   pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | null
   camera_mode: 'continuous' | 'interval' | null
+  replay_speed: number | null
 }
 
 export interface ContextOut {

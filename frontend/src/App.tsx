@@ -74,6 +74,9 @@ export default function App() {
   return (
     <main>
       <h1>WorkSense</h1>
+      {context?.mode.replay_speed && (
+        <p className="replay">기록 재생 중 (×{context.mode.replay_speed}) · 실제 센서 데이터가 아닙니다</p>
+      )}
       {error && <p className="error">서버에 연결할 수 없습니다: {error}</p>}
 
       <section>

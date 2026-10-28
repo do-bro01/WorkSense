@@ -2,6 +2,7 @@
 
     uv run python scripts/run.py           # 서버 + 대시보드
     uv run python scripts/run.py --mock    # 가짜 ESP32·자세 데이터까지
+    uv run python scripts/run.py --replay data/recordings/x.jsonl --speed 10   # 기록 배속 재생 (발표용)
 
 Ctrl+C로 전부 종료한다. 자세 분석 프로세스는 만든 뒤 여기에 추가한다.
 """
@@ -63,9 +64,22 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="WorkSense 실행")
     parser.add_argument("--mock", action="store_true", help="가짜 센서·자세 데이터도 함께 실행")
+    parser.add_argument("--replay", type=Path, help="기록 파일을 배속 재생 (별도 DB data/replay.db 사용)")
+    parser.add_argument("--speed", type=float, default=10.0, help="--replay 배속 (기본 10)")
     parser.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
+    if args.mock and args.replay:
+        sys.exit("[run] --mock과 --replay는 함께 쓸 수 없습니다.")
+    if args.replay:
+        if not args.replay.exists():
+            sys.exit(f"[run] 기록 파일이 없습니다: {args.replay}")
+        # 실제 데이터와 섞이지 않도록 재생 전용 DB를 매번 새로 만든다
+        replay_db = ROOT / "data" / "replay.db"
+        for suffix in ("", "-wal", "-shm"):
+            Path(f"{replay_db}{suffix}").unlink(missing_ok=True)
+        os.environ["WORKSENSE_DB_PATH"] = str(replay_db)
+        os.environ["WORKSENSE_CLOCK_SPEED"] = str(args.speed)
 
     node = shutil.which("node")
     if node is None:
@@ -75,8 +89,11 @@ def main() -> None:
         sys.exit("[run] frontend 의존성이 없습니다. 먼저 `cd frontend && npm install`을 실행하세요.")
 
     py = sys.executable
+    server_cmd = [py, "-m", "uvicorn", "backend.app.main:create_app", "--factory", "--port", str(API_PORT)]
+    if not args.replay:
+        server_cmd.append("--reload")  # 재생 중에는 코드가 바뀌어도 배속 시계가 처음으로 돌아가지 않게 끈다
     procs = [
-        start("서버", [py, "-m", "uvicorn", "backend.app.main:create_app", "--factory", "--port", str(API_PORT), "--reload"]),
+        start("서버", server_cmd),
         # npm run dev 대신 node로 Vite를 직접 실행한다. 윈도우에서 npm은 배치 파일(npm.cmd)이라
         # Ctrl+C 때 "일괄 작업을 끝내시겠습니까 (Y/N)?"가 뜨고 프로세스가 한 단계 더 생긴다.
         start("대시보드", [node, str(vite), "--port", str(WEB_PORT), "--strictPort"], ROOT / "frontend"),
@@ -85,13 +102,17 @@ def main() -> None:
         time.sleep(2)  # 서버가 뜰 시간을 준다
         procs.append(start("가짜 ESP32", [py, "scripts/mock_esp32.py"]))
         procs.append(start("가짜 자세", [py, "scripts/mock_posture.py"]))
+    if args.replay:
+        time.sleep(2)
+        procs.append(start("기록 재생", [py, "scripts/replay.py", str(args.replay), "--speed", str(args.speed)]))
+    essential = procs[:2]  # 서버와 대시보드. 기록 재생은 끝나도 화면은 계속 띄워 둔다
 
     if not args.no_browser:
         time.sleep(3)
         webbrowser.open(f"http://localhost:{WEB_PORT}")
 
     try:
-        while all(p.poll() is None for p in procs):
+        while all(p.poll() is None for p in essential):
             time.sleep(0.5)
         print("[run] 프로세스 하나가 종료되어 전체를 멈춥니다.")
     except KeyboardInterrupt:
