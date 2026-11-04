@@ -245,12 +245,20 @@ class Recommendation(_Strict):
     cooldown_until: AwareDatetime | None = None
 
 
+class NotifyMode(str, Enum):
+    """알림 방식. 평가(PROJECT_GUIDE.md 11장)에서 두 방식을 번갈아 쓰며 알림 수와 회복 비율을 비교한다."""
+
+    combined = "combined"  # 묶은 알림: 행동 하나 (기본)
+    separate = "separate"  # 따로 알림: 문제마다 하나
+
+
 class ModeView(_Strict):
     paused: bool = False
     pause_reason: PauseReason | None = None
     camera_mode: CameraMode | None = None
     controlled: bool = Field(default=False, description="대시보드·/api/control로 켠 일시정지면 true (다시 시작 버튼을 보인다)")
     paused_until: AwareDatetime | None = Field(default=None, description="회의 모드·일시정지가 자동으로 풀리는 시각")
+    notify_mode: NotifyMode = NotifyMode.combined
     replay_speed: float | None = Field(default=None, description="기록 재생 중이면 서버 시계 배속, 실제 모드면 null")
 
 
@@ -315,6 +323,19 @@ class InterventionOutcome(str, Enum):
     ignored = "ignored"
 
 
+class NotifyModeIn(_Strict):
+    mode: NotifyMode
+
+
+class NotifyModeOut(_Strict):
+    mode: NotifyMode
+    changed_at: AwareDatetime | None = None
+
+
+class InterventionFeedbackIn(_Strict):
+    inappropriate: bool = Field(description="부적절한 알림이었다고 표시. false로 다시 보내면 표시를 지운다")
+
+
 class InterventionRecord(_Strict):
     id: int
     issued_at: AwareDatetime
@@ -324,6 +345,8 @@ class InterventionRecord(_Strict):
     reasons: list[str] = []
     outcome: InterventionOutcome
     outcome_at: AwareDatetime | None = None
+    notify_mode: NotifyMode = NotifyMode.combined
+    inappropriate: bool = False
 
 
 class OutcomeCounts(_Strict):
@@ -331,6 +354,7 @@ class OutcomeCounts(_Strict):
     followed: int = 0
     ignored: int = 0
     pending: int = 0
+    inappropriate: int = 0
 
 
 class InterventionSummary(_Strict):
@@ -339,6 +363,7 @@ class InterventionSummary(_Strict):
     since: AwareDatetime | None = None
     overall: OutcomeCounts
     by_action: dict[str, OutcomeCounts] = {}
+    by_mode: dict[str, OutcomeCounts] = {}
 
 
 # ---------- 대시보드·자세 분석 ↔ 서버: /api/control ----------

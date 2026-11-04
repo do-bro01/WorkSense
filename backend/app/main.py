@@ -65,7 +65,9 @@ def create_app(
         clock_speed = 1.0
     db = Database(db_path if db_path is not None else db_path_from_env())
     now = clock()
-    environment = EnvironmentMonitor(load_environment_rules(environment_config))
+    sensor_stale_sec = load_sensor_stale_sec(environment_config)
+    # 끊긴 지표의 상태를 쓰지 않는 기준(sensor_stale_sec)과 같은 시간이 지나면, 다시 들어온 값으로 처음부터 판정한다
+    environment = EnvironmentMonitor(load_environment_rules(environment_config), reset_after_sec=sensor_stale_sec)
     environment.replay(db.sensors_since(now - ENVIRONMENT_REPLAY))
     posture = PostureMonitor(*load_posture_rule(posture_config))
     session = SessionMonitor(load_session_rule(session_config), db)
@@ -78,7 +80,7 @@ def create_app(
     app.state.environment = environment
     app.state.posture = posture
     app.state.session = session
-    app.state.sensor_stale_sec = load_sensor_stale_sec(environment_config)
+    app.state.sensor_stale_sec = sensor_stale_sec
     # 일시정지는 메모리에만 둔다. 서버를 다시 켜면 풀린다
     app.state.control = Control(load_control_auto_resume_min(context_config))
     app.state.context = ContextService(

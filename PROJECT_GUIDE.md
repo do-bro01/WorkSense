@@ -276,7 +276,7 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
   - 이미 낸 권고는 조건이 이어지는 동안 화면에 계속 보이고, 해결되면 사라진다.
   - 세션 없음·휴식 중·일시정지 중에는 권고하지 않는다. 문제 목록은 계속 보여준다. 돌아오면 그때 다시 판단하므로 "복귀 직후 한 번" 안내가 된다.
   - 작업 시작 20분 안에는 자세 단독 권고(`fix_posture`)를 하지 않는다.
-  - 센서가 60초 넘게 끊기거나, 한 지표만 60초 넘게 값이 비어 오면(CO2 예열 중, 읽기 실패) 그 상태를 쓰지 않는다. 오래된 CO2로 환기 권고를 내지 않게 하기 위해서다. 대시보드에는 연결 끊김과 마지막 수신 시각을 표시한다.
+  - 센서가 60초 넘게 끊기거나, 한 지표만 60초 넘게 값이 비어 오면(CO2 예열 중, 읽기 실패) 그 상태를 쓰지 않는다. 값이 다시 들어오면 그 지표는 처음부터 다시 판정한다 (밤새 꺼 둔 센서의 어제 상태를 끌고 오지 않게). 오래된 CO2로 환기 권고를 내지 않게 하기 위해서다. 대시보드에는 연결 끊김과 마지막 수신 시각을 표시한다.
 - **개입 로그** (`backend/app/analysis/intervention.py`, 기준은 `context.yaml`의 `interventions`): 권고를 낼 때마다 `interventions`에 남기고, 10분 안에 상황이 바뀌면 `followed`, 아니면 `ignored`로 기록한다.
   - 휴식 권고: 휴식(2분 이상 자리 비움)이 시작되면 따른 것
   - 환기 권고: CO2가 100ppm 이상 떨어지거나 환기 권장 상태를 벗어나면 따른 것
@@ -286,6 +286,7 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 - **재시작:** 판단 중이던 권고, 권고별 마지막 시각(쿨다운), 연속 무시 횟수를 개입 로그에서 되살린다.
 - **데스크톱 알림** (`backend/app/notify.py`): 새로 낸 권고(`issued`)마다 1개 보낸다. 본문은 행동 문구와 이유 한 줄이다. 별도 스레드에서 보내므로 실패해도 판단은 멈추지 않는다. `WORKSENSE_NOTIFY=1`일 때만 켜지고, `scripts/run.py`가 실제·가짜 모드에서 켠다 (기록 재생은 배속이라 끈다, `--no-notify`로 끌 수 있다).
 - **회의 모드·일시정지** (`backend/app/analysis/control.py`, `/api/control`): 대시보드 버튼으로 켜면 서버가 바로 권고·알림을 보류하고, 자세 분석 프로세스는 이 상태를 읽어 카메라를 닫는다. 60분 뒤 자동으로 풀리고, 서버를 다시 켜도 풀린다.
+- **따로 알림 모드** (평가 비교용, 11장): `separate`면 문제마다 단독 규칙으로 각각 알리고 권고 사이 10분 간격을 두지 않는다. 방식과 부적절 표시는 개입 로그에 남는다.
 - **아직 없는 것:** 바깥 공기 반영 (P1), 화면 잠금 감지 (P1)
 
 ### 기본 규칙
@@ -332,7 +333,8 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 | `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, head_top_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
 | `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, head_top, head_pitch_deg, neck, shoulder_height, shoulder_tilt_deg (v1.0 이전 기록은 `calibrations_v1`) | 구현 |
 | `work_sessions` | id, started_at, ended_at, work_minutes, break_count, warning_posture_minutes, bad_posture_minutes, bad_sample_minutes, avg_co2_ppm, max_co2_ppm, avg_temperature_c | 구현 |
-| `interventions` | id, issued_at, action, rule_id, message, reasons(JSON), baseline_break_count, baseline_co2_ppm, outcome(pending/followed/ignored), outcome_at | 구현 |
+| `interventions` | id, issued_at, action, rule_id, message, reasons(JSON), baseline_break_count, baseline_co2_ppm, outcome(pending/followed/ignored), outcome_at, notify_mode, inappropriate, feedback_at | 구현 |
+| `notify_mode_changes` | id, changed_at, mode (알림 방식을 바꾼 기록, 평가 집계에 씀) | 구현 |
 | `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name | 예정 (P1) |
 
 - 구현은 `backend/app/database/db.py`(표준 `sqlite3`)에 있다. 파일 위치는 기본 `data/worksense.db`이고 `WORKSENSE_DB_PATH`로 바꾼다.
@@ -355,6 +357,8 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 | GET | `/api/interventions` | 개입 로그 (권고와 결과) |
 | GET | `/api/interventions/summary` | 권고 수와 반응 집계 (평가용) |
 | GET/POST | `/api/control` | 회의 모드·일시정지 상태 (대시보드 버튼, 자세 분석 프로세스가 읽음) |
+| GET/POST | `/api/settings/notify-mode` | 알림 방식 (평가: 묶은 알림 / 따로 알림) |
+| POST | `/api/interventions/{id}/feedback` | 부적절한 알림 표시 (평가) |
 | GET | `/api/outdoor/current` | 최근 바깥 공기 정보 |
 | GET/PUT | `/api/settings/location` | 지역 설정 (격자 좌표, 측정소 저장) |
 
@@ -386,6 +390,12 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 | 행동 하나로 묶은 효과 | 따로 알림 모드와 묶은 알림 모드를 번갈아 사용 | 알림 수 30% 이상 감소, 회복 비율 유지 또는 향상 |
 
 평가에 필요한 기록(개입 로그, 라벨 데이터, 알림 모드 전환)을 처음부터 만들 수 있게 설계한다.
+
+**실사용 평가 방법 (구현됨):**
+
+- 대시보드 "최근 권고" 카드에서 알림 방식을 **하루씩 번갈아** 바꾼다 (묶어서 / 따로). 따로 알림은 문제마다 따로 알리고 권고 사이 10분 간격이 없다. 나머지 규칙(쿨다운, 보류)은 같다.
+- 상황에 맞지 않았던 알림은 같은 카드에서 "부적절"을 누른다. 데스크톱 알림에는 버튼을 달지 않는다.
+- 사용 후 `uv run python scripts/evaluation_report.py`로 방식별 작업 시간당 권고 수, 회복 비율, 부적절 비율과 목표 대비 결과를 마크다운 표로 뽑는다.
 
 ---
 

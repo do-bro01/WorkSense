@@ -83,6 +83,11 @@ export function timeText(iso: string | null): string {
   return iso ? new Date(iso).toLocaleTimeString('ko-KR', { hour12: false }) : '-'
 }
 
+/** 시각 → "14:03" (시:분) */
+export function hhmm(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '-'
+}
+
 export function num(value: number | null | undefined, digits = 0): string {
   return value == null ? '-' : value.toLocaleString('ko-KR', { maximumFractionDigits: digits })
 }

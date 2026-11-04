@@ -5,6 +5,7 @@ import { RecommendationBox } from './components/RecommendationBox'
 import { EnvironmentCard, PostureCard, WorkTimeCard } from './components/Cards'
 import { TrendChart, type Series } from './components/TrendChart'
 import { SessionSummary } from './components/SessionSummary'
+import { RecentInterventions } from './components/RecentInterventions'
 
 const TREND_MINUTES = 60
 
@@ -53,6 +54,7 @@ export default function App() {
             <TrendChart series={series} minutes={TREND_MINUTES} now={now} />
             <SessionSummary context={context} summary={summary} />
           </div>
+          <RecentInterventions mode={context.mode.notify_mode} onModeChange={refresh} />
           <footer>
             {context.mode.replay_speed
               ? `기록 재생 중 (×${context.mode.replay_speed}) · 실제 센서 데이터가 아닙니다`

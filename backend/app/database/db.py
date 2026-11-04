@@ -103,9 +103,18 @@ CREATE TABLE IF NOT EXISTS interventions (
     baseline_break_count INTEGER NOT NULL,
     baseline_co2_ppm INTEGER,
     outcome TEXT NOT NULL,
-    outcome_at TEXT
+    outcome_at TEXT,
+    notify_mode TEXT NOT NULL DEFAULT 'combined',
+    inappropriate INTEGER NOT NULL DEFAULT 0,
+    feedback_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_interventions_issued_at ON interventions (issued_at);
+
+CREATE TABLE IF NOT EXISTS notify_mode_changes (
+    id INTEGER PRIMARY KEY,
+    changed_at TEXT NOT NULL,
+    mode TEXT NOT NULL
+);
 """
 
 FEATURE_COLUMNS = (
@@ -139,7 +148,19 @@ class Database:
             self._conn.executescript(SCHEMA)
             self._migrate_face_features()
             self._conn.executescript(CALIBRATIONS_SCHEMA + SCHEMA_REST)
+            self._migrate_evaluation_columns()
             self._conn.commit()
+
+    def _migrate_evaluation_columns(self) -> None:
+        """평가용 열(알림 방식, 부적절 표시)이 없는 예전 개입 로그에 열을 붙인다. 예전 권고는 묶은 알림이다."""
+        have = {r["name"] for r in self._conn.execute("PRAGMA table_info(interventions)")}
+        for name, ddl in (
+            ("notify_mode", "TEXT NOT NULL DEFAULT 'combined'"),
+            ("inappropriate", "INTEGER NOT NULL DEFAULT 0"),
+            ("feedback_at", "TEXT"),
+        ):
+            if name not in have:
+                self._conn.execute(f"ALTER TABLE interventions ADD COLUMN {name} {ddl}")
 
     def _migrate_face_features(self) -> None:
         """형식 v1.0(얼굴 기준 특징값) 이전에 만든 DB를 고친다. 이미 고쳤으면 아무것도 하지 않는다.
@@ -382,10 +403,10 @@ class Database:
 
     # ---------- 개입 로그 ----------
 
-    def insert_intervention(self, rec: Recommendation, rule_id: str, baseline: Baseline) -> int:
+    def insert_intervention(self, rec: Recommendation, rule_id: str, baseline: Baseline, notify_mode: str = "combined") -> int:
         return self._write(
             "INSERT INTO interventions (issued_at, action, rule_id, message, reasons, baseline_break_count,"
-            " baseline_co2_ppm, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
+            " baseline_co2_ppm, outcome, notify_mode) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
             (
                 _iso(rec.issued_at),
                 rec.action,
@@ -394,8 +415,29 @@ class Database:
                 json.dumps(rec.reasons, ensure_ascii=False),
                 baseline.break_count,
                 baseline.co2_ppm,
+                notify_mode,
             ),
         )
+
+    def set_intervention_feedback(self, intervention_id: int, inappropriate: bool, at: datetime) -> bool:
+        """부적절한 알림 표시. 그 권고가 없으면 False."""
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE interventions SET inappropriate = ?, feedback_at = ? WHERE id = ?",
+                (int(inappropriate), _iso(at), intervention_id),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    # ---------- 알림 방식 (평가) ----------
+
+    def set_notify_mode(self, mode: str, at: datetime) -> None:
+        self._write("INSERT INTO notify_mode_changes (changed_at, mode) VALUES (?, ?)", (_iso(at), mode))
+
+    def notify_mode_changes(self) -> list[tuple[datetime, str]]:
+        """알림 방식을 바꾼 기록, 오래된 순."""
+        rows = self._query("SELECT changed_at, mode FROM notify_mode_changes ORDER BY changed_at, id")
+        return [(_dt(r["changed_at"]), r["mode"]) for r in rows]
 
     def set_intervention_outcome(self, intervention_id: int, outcome: str, at: datetime) -> None:
         self._write(
@@ -430,29 +472,43 @@ class Database:
         )
         return [(r["action"], r["outcome"]) for r in rows]
 
+    @staticmethod
+    def _intervention_row(r: sqlite3.Row) -> InterventionRecord:
+        return InterventionRecord(
+            id=r["id"],
+            issued_at=_dt(r["issued_at"]),
+            action=r["action"],
+            rule_id=r["rule_id"],
+            message=r["message"],
+            reasons=json.loads(r["reasons"]),
+            outcome=r["outcome"],
+            outcome_at=_dt(r["outcome_at"]) if r["outcome_at"] else None,
+            notify_mode=r["notify_mode"],
+            inappropriate=bool(r["inappropriate"]),
+        )
+
     def recent_interventions(self, limit: int) -> list[InterventionRecord]:
         rows = self._query("SELECT * FROM interventions ORDER BY issued_at DESC, id DESC LIMIT ?", (limit,))
-        return [
-            InterventionRecord(
-                id=r["id"],
-                issued_at=_dt(r["issued_at"]),
-                action=r["action"],
-                rule_id=r["rule_id"],
-                message=r["message"],
-                reasons=json.loads(r["reasons"]),
-                outcome=r["outcome"],
-                outcome_at=_dt(r["outcome_at"]) if r["outcome_at"] else None,
-            )
-            for r in rows
-        ]
+        return [self._intervention_row(r) for r in rows]
+
+    def interventions_between(self, start: datetime, end: datetime) -> list[InterventionRecord]:
+        rows = self._query(
+            "SELECT * FROM interventions WHERE issued_at >= ? AND issued_at <= ? ORDER BY issued_at, id",
+            (_iso(start), _iso(end)),
+        )
+        return [self._intervention_row(r) for r in rows]
 
     def intervention_summary(self, since: datetime | None) -> InterventionSummary:
         where, params = ("WHERE issued_at >= ?", (_iso(since),)) if since else ("", ())
-        rows = self._query(f"SELECT action, outcome, COUNT(*) AS n FROM interventions {where} GROUP BY action, outcome", params)
-        overall, by_action = OutcomeCounts(), {}
+        rows = self._query(
+            "SELECT action, notify_mode, outcome, SUM(inappropriate) AS bad, COUNT(*) AS n"
+            f" FROM interventions {where} GROUP BY action, notify_mode, outcome",
+            params,
+        )
+        overall, by_action, by_mode = OutcomeCounts(), {}, {}
         for r in rows:
-            counts = by_action.setdefault(r["action"], OutcomeCounts())
-            for target in (overall, counts):
+            for target in (overall, by_action.setdefault(r["action"], OutcomeCounts()), by_mode.setdefault(r["notify_mode"], OutcomeCounts())):
                 target.total += r["n"]
+                target.inappropriate += r["bad"]
                 setattr(target, r["outcome"], getattr(target, r["outcome"]) + r["n"])
-        return InterventionSummary(since=since, overall=overall, by_action=by_action)
+        return InterventionSummary(since=since, overall=overall, by_action=by_action, by_mode=by_mode)
