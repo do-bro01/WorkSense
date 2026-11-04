@@ -1,0 +1,294 @@
+"""Context Engine (PROJECT_GUIDE.md 8장).
+
+1. 활성 문제 목록을 만든다: 각 신호를 {종류, 심각도, 상태, 지속 시간, 추세}로 모은다.
+2. 규칙(backend/config/context.yaml)을 위에서부터 보고 처음 맞는 규칙 하나만 권고한다.
+3. 알림을 제어한다: 쿨다운, 권고 사이 최소 간격, 자리 비움·휴식·일시정지 중 보류.
+
+모든 판단은 Situation에 담긴 값과 시각으로만 한다. 현재 시각을 직접 읽지 않는다.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+from backend.app.schemas import Issue, IssueType, Recommendation, Severity, Trend
+
+SEVERITY_ORDER = {Severity.caution: 1, Severity.warning: 2, Severity.bad: 3}
+
+
+# ---------- 설정 ----------
+
+
+@dataclass(frozen=True)
+class IssueConfig:
+    sitting_caution_min: float
+    sitting_warning_min: float
+    co2_trend_window_min: float
+    co2_trend_ppm_per_min: float
+
+
+@dataclass(frozen=True)
+class Requirement:
+    type: IssueType
+    min_severity: Severity | None = None
+    state: str | None = None
+    trend: Trend | None = None
+    min_since_min: float | None = None
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    action: str
+    message: str
+    cooldown_min: float
+    require: tuple[Requirement, ...]
+    min_work_min: float = 0
+
+
+@dataclass(frozen=True)
+class ContextConfig:
+    issues: IssueConfig
+    global_cooldown_min: float
+    rules: tuple[Rule, ...]
+
+
+# ---------- 입력 ----------
+
+
+@dataclass
+class Situation:
+    now: datetime
+    session_active: bool
+    on_break: bool
+    paused: bool
+    work_minutes: float
+    sitting_minutes: float
+    posture_state: str
+    posture_since: datetime | None
+    co2_ppm: int | None
+    co2_state: str | None
+    co2_since: datetime | None
+    co2_trend: str
+    temperature_c: float | None
+    temperature_state: str | None
+    humidity_pct: float | None
+    humidity_state: str | None
+    illuminance_lux: float | None
+    light_state: str | None
+
+    @property
+    def hold(self) -> bool:
+        """자리 비움·휴식·일시정지 중에는 권고를 내지 않는다."""
+        return not self.session_active or self.on_break or self.paused
+
+
+def _minutes_since(now: datetime, since: datetime | None) -> float:
+    if since is None:
+        return 0.0
+    return round(max((now - since).total_seconds(), 0) / 60, 1)
+
+
+# ---------- 1. 활성 문제 목록 ----------
+
+
+def build_issues(sit: Situation, cfg: IssueConfig) -> list[Issue]:
+    issues: list[Issue] = []
+
+    if sit.posture_state in ("warning", "bad"):
+        issues.append(
+            Issue(
+                type=IssueType.posture,
+                severity=Severity(sit.posture_state),
+                state=sit.posture_state,
+                since_min=_minutes_since(sit.now, sit.posture_since),
+            )
+        )
+
+    co2_severity = {"caution": Severity.caution, "ventilate": Severity.warning}.get(sit.co2_state or "")
+    if co2_severity:
+        issues.append(
+            Issue(
+                type=IssueType.co2,
+                severity=co2_severity,
+                state=sit.co2_state,
+                since_min=_minutes_since(sit.now, sit.co2_since),
+                trend=Trend(sit.co2_trend),
+            )
+        )
+
+    for issue_type, state, off_states in (
+        (IssueType.temperature, sit.temperature_state, ("low", "high")),
+        (IssueType.humidity, sit.humidity_state, ("low", "high")),
+        (IssueType.light, sit.light_state, ("dark", "bright")),
+    ):
+        if state in off_states:
+            issues.append(Issue(type=issue_type, severity=Severity.caution, state=state, since_min=0))
+
+    if sit.session_active and not sit.on_break:
+        sitting = None
+        if sit.sitting_minutes >= cfg.sitting_warning_min:
+            sitting = Severity.warning
+        elif sit.sitting_minutes >= cfg.sitting_caution_min:
+            sitting = Severity.caution
+        if sitting:
+            issues.append(Issue(type=IssueType.sitting, severity=sitting, since_min=round(sit.sitting_minutes, 1)))
+
+    return issues
+
+
+def _slope_per_min(points: list[tuple[datetime, float]]) -> float | None:
+    if len(points) < 3:
+        return None
+    xs = [(t - points[0][0]).total_seconds() / 60 for t, _ in points]
+    ys = [float(v) for _, v in points]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    denom = sum((x - mx) ** 2 for x in xs)
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / denom if denom else None
+
+
+def co2_trend(points: list[tuple[datetime, float]], now: datetime, window_min: float, threshold: float) -> str:
+    """최근 window_min분의 CO2 추세. 기울기 단위는 분당 ppm이고, 데이터가 부족하면 steady.
+
+    전체 기울기만 보면 환기 직후에도 "상승 중"이 되므로, 최근 1/4 구간의 기울기도 본다.
+    - 최근에 크게 떨어지면(threshold의 2배 이상) improving: 방금 환기했다
+    - 전체가 오르고 최근에도 내려가지 않으면 worsening
+    """
+    start = now - timedelta(minutes=window_min)
+    recent = [(t, v) for t, v in points if t >= start and v is not None]
+    full = _slope_per_min(recent)
+    if full is None or (recent[-1][0] - recent[0][0]).total_seconds() / 60 < window_min / 2:
+        return Trend.steady.value
+    tail = [(t, v) for t, v in recent if t >= now - timedelta(minutes=window_min / 4)]
+    last = _slope_per_min(tail)
+    if last is None:
+        last = full
+    if last <= -2 * threshold:
+        return Trend.improving.value
+    if full >= threshold and last >= 0:
+        return Trend.worsening.value
+    if full <= -threshold:
+        return Trend.improving.value
+    return Trend.steady.value
+
+
+# ---------- 2. 규칙 선택 ----------
+
+
+@dataclass(frozen=True)
+class Match:
+    rule: Rule
+    issues: tuple[Issue, ...]
+
+
+def _requirement_met(req: Requirement, issue: Issue) -> bool:
+    if req.min_severity and SEVERITY_ORDER[issue.severity] < SEVERITY_ORDER[req.min_severity]:
+        return False
+    if req.state and issue.state != req.state:
+        return False
+    if req.trend and issue.trend != req.trend:
+        return False
+    if req.min_since_min is not None and issue.since_min < req.min_since_min:
+        return False
+    return True
+
+
+def rule_matches(rule: Rule, issues: list[Issue], sit: Situation) -> Match | None:
+    if sit.work_minutes < rule.min_work_min:
+        return None
+    by_type = {i.type: i for i in issues}
+    used = []
+    for req in rule.require:
+        issue = by_type.get(req.type)
+        if issue is None or not _requirement_met(req, issue):
+            return None
+        used.append(issue)
+    return Match(rule, tuple(used))
+
+
+def first_matching_rule(issues: list[Issue], sit: Situation, rules: tuple[Rule, ...]) -> Match | None:
+    for rule in rules:
+        match = rule_matches(rule, issues, sit)
+        if match:
+            return match
+    return None
+
+
+def _duration(minutes: float) -> str:
+    m = int(round(minutes))
+    return f"{m // 60}시간 {m % 60}분" if m >= 60 else f"{m}분"
+
+
+def reasons_for(match: Match, sit: Situation) -> list[str]:
+    out = []
+    for issue in match.issues:
+        if issue.type is IssueType.posture:
+            out.append(f"나쁜 자세 {_duration(issue.since_min)} 지속" if issue.since_min >= 1 else "자세가 화면 쪽으로 숙여짐")
+        elif issue.type is IssueType.co2 and sit.co2_ppm is not None:
+            out.append(f"CO2 {sit.co2_ppm:,}ppm" + (" 상승 중" if issue.trend is Trend.worsening else ""))
+        elif issue.type is IssueType.sitting:
+            out.append(f"연속 작업 {_duration(issue.since_min)}")
+        elif issue.type is IssueType.temperature and sit.temperature_c is not None:
+            out.append(f"실내 {sit.temperature_c:.1f}°C")
+        elif issue.type is IssueType.humidity and sit.humidity_pct is not None:
+            out.append(f"습도 {sit.humidity_pct:.0f}%")
+        elif issue.type is IssueType.light and sit.illuminance_lux is not None:
+            out.append(f"조도 {sit.illuminance_lux:.0f}lux")
+    return out
+
+
+# ---------- 3. 알림 제어 ----------
+
+
+@dataclass(frozen=True)
+class StepResult:
+    issues: list[Issue]
+    current: Recommendation | None  # 지금 화면에 보여줄 권고
+    issued: Recommendation | None  # 이번에 새로 낸 권고 (알림을 보낼 대상)
+
+
+@dataclass
+class Recommender:
+    cfg: ContextConfig
+    _current: Recommendation | None = field(default=None, repr=False)
+    _current_rule: Rule | None = field(default=None, repr=False)
+    _last_by_action: dict[str, datetime] = field(default_factory=dict, repr=False)
+    _last_any: datetime | None = field(default=None, repr=False)
+
+    def step(self, sit: Situation) -> StepResult:
+        issues = build_issues(sit, self.cfg.issues)
+        if sit.hold:
+            return StepResult(issues, None, None)
+
+        match = first_matching_rule(issues, sit, self.cfg.rules)
+        if match is None:
+            self._current, self._current_rule = None, None
+            return StepResult(issues, None, None)
+
+        if self._can_issue(match.rule, sit.now):
+            rec = Recommendation(
+                action=match.rule.action,
+                message=match.rule.message,
+                reasons=reasons_for(match, sit),
+                issued_at=sit.now,
+                cooldown_until=sit.now + timedelta(minutes=match.rule.cooldown_min),
+            )
+            self._current, self._current_rule = rec, match.rule
+            self._last_by_action[rec.action] = sit.now
+            self._last_any = sit.now
+            return StepResult(issues, rec, rec)
+
+        # 새로 낼 수 없으면, 이미 낸 권고가 아직 유효할 때만 계속 보여준다
+        if self._current_rule and rule_matches(self._current_rule, issues, sit):
+            return StepResult(issues, self._current, None)
+        if self._current and self._current.action == match.rule.action:
+            return StepResult(issues, self._current, None)
+        self._current, self._current_rule = None, None
+        return StepResult(issues, None, None)
+
+    def _can_issue(self, rule: Rule, now: datetime) -> bool:
+        last = self._last_by_action.get(rule.action)
+        if last is not None and now - last < timedelta(minutes=rule.cooldown_min):
+            return False
+        if self._last_any is not None and now - self._last_any < timedelta(minutes=self.cfg.global_cooldown_min):
+            return False
+        return True

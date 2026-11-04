@@ -72,3 +72,51 @@ def load_session_rule(path: Path = DEFAULT_SESSION_CONFIG) -> SessionRule:
     if rule.break_after_sec >= rule.end_after_sec:
         raise ValueError("break_after_sec는 end_after_sec보다 작아야 한다")
     return rule
+
+
+DEFAULT_CONTEXT_CONFIG = ROOT / "backend" / "config" / "context.yaml"
+
+
+def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
+    from backend.app.analysis.context import ContextConfig, IssueConfig, Requirement, Rule
+    from backend.app.schemas import IssueType, Severity, Trend
+
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    rules = []
+    for item in raw["rules"]:
+        require = tuple(
+            Requirement(
+                type=IssueType(r["type"]),
+                min_severity=Severity(r["min_severity"]) if "min_severity" in r else None,
+                state=r.get("state"),
+                trend=Trend(r["trend"]) if "trend" in r else None,
+                min_since_min=float(r["min_since_min"]) if "min_since_min" in r else None,
+            )
+            for r in item["require"]
+        )
+        if not require:
+            raise ValueError(f"규칙 {item['id']}에 require가 없다")
+        rules.append(
+            Rule(
+                id=item["id"],
+                action=item["action"],
+                message=item["message"],
+                cooldown_min=float(item["cooldown_min"]),
+                require=require,
+                min_work_min=float(item.get("min_work_min", 0)),
+            )
+        )
+    ids = [r.id for r in rules]
+    if len(ids) != len(set(ids)):
+        raise ValueError("규칙 id가 겹친다")
+    issues = raw["issues"]
+    return ContextConfig(
+        issues=IssueConfig(
+            sitting_caution_min=float(issues["sitting_caution_min"]),
+            sitting_warning_min=float(issues["sitting_warning_min"]),
+            co2_trend_window_min=float(issues["co2_trend_window_min"]),
+            co2_trend_ppm_per_min=float(issues["co2_trend_ppm_per_min"]),
+        ),
+        global_cooldown_min=float(raw["notify"]["global_cooldown_min"]),
+        rules=tuple(rules),
+    )

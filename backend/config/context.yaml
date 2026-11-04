@@ -1,0 +1,105 @@
+# Context Engine 권고 규칙 (PROJECT_GUIDE.md 8장)
+#
+# 활성 문제 목록을 만든 뒤, rules를 위에서부터 보고 처음 맞는 규칙 하나만 권고한다.
+# 모두 초기값이다. 실사용 기록과 개입 로그를 보고 조정한다.
+# 문구는 진단 표현 없이 행동 권고로만 쓴다 (PROJECT_GUIDE.md 10장).
+
+issues:
+  sitting_caution_min: 50      # 연속 착석이 이만큼이면 caution
+  sitting_warning_min: 100     # 연속 착석이 이만큼이면 warning ("작업 100분 이상")
+  co2_trend_window_min: 10     # CO2 추세를 볼 최근 기간
+  co2_trend_ppm_per_min: 3     # 분당 이만큼 이상 오르면 worsening, 내리면 improving
+                               # (환기 없는 방에 한 사람이면 분당 약 10ppm 오른다)
+
+notify:
+  global_cooldown_min: 10      # 어떤 권고든 새로 내고 나면 이 시간 동안은 다른 권고도 새로 내지 않는다
+
+# require: 모든 조건이 맞아야 한다. 조건 항목
+#   type: posture / co2 / temperature / humidity / light / sitting
+#   min_severity: caution < warning < bad
+#   state: 그 지표의 상태 이름 (예: light의 dark)
+#   trend: worsening / improving
+#   min_since_min: 그 상태가 이어진 최소 분
+# min_work_min: 세션 작업 시간이 이보다 짧으면 이 규칙은 쓰지 않는다
+rules:
+  - id: break_and_ventilate
+    action: take_break_and_ventilate
+    message: 지금 일어나서 창문을 열고 5분 쉬세요.
+    cooldown_min: 30
+    require:
+      - {type: posture, min_severity: warning}
+      - {type: co2, min_severity: warning}
+
+  - id: break_and_ventilate_rising
+    action: take_break_and_ventilate
+    message: 지금 일어나서 창문을 열고 5분 쉬세요.
+    cooldown_min: 30
+    require:
+      - {type: posture, min_severity: warning}
+      - {type: co2, min_severity: caution, trend: worsening}
+
+  # 나쁜 자세 약 15분 (BAD는 나쁜 자세 3분 뒤에 되므로 BAD 12분) + 연속 착석 100분
+  - id: break_instead_of_posture
+    action: take_break
+    message: 자세를 고치기보다 잠깐 쉬는 게 좋겠어요. 일어나서 5분 몸을 풀어 주세요.
+    cooldown_min: 30
+    require:
+      - {type: posture, min_severity: bad, min_since_min: 12}
+      - {type: sitting, min_severity: warning}
+
+  - id: ventilate
+    action: ventilate
+    message: 공기가 탁해졌어요. 창문을 열어 환기해 주세요.
+    cooldown_min: 30
+    require:
+      - {type: co2, min_severity: warning}
+
+  - id: long_sitting
+    action: take_break
+    message: 오래 앉아 있었어요. 잠시 일어나 5분 쉬세요.
+    cooldown_min: 30
+    require:
+      - {type: sitting, min_severity: warning}
+
+  - id: fix_posture
+    action: fix_posture
+    message: 고개가 화면 쪽으로 숙여져 있어요. 자세를 바로 해 주세요.
+    cooldown_min: 15
+    min_work_min: 20           # 작업 시작 직후의 일시적인 자세 악화는 알리지 않는다
+    require:
+      - {type: posture, min_severity: warning}
+
+  - id: too_dark
+    action: turn_on_light
+    message: 책상이 어두워요. 조명을 켜 주세요.
+    cooldown_min: 60
+    require:
+      - {type: light, state: dark}
+
+  - id: too_hot
+    action: cool_down
+    message: 실내가 더워요. 환기하거나 온도를 조금 낮춰 주세요.
+    cooldown_min: 60
+    require:
+      - {type: temperature, state: high}
+
+  - id: too_cold
+    action: warm_up
+    message: 실내가 쌀쌀해요. 온도를 조금 높여 주세요.
+    cooldown_min: 60
+    require:
+      - {type: temperature, state: low}
+
+  - id: too_humid
+    action: lower_humidity
+    message: 습도가 높아요. 환기하거나 제습해 주세요.
+    cooldown_min: 60
+    require:
+      - {type: humidity, state: high}
+
+  - id: too_dry
+    action: raise_humidity
+    message: 공기가 건조해요. 물을 한 잔 마시고, 가능하면 가습해 주세요.
+    cooldown_min: 60
+    require:
+      - {type: humidity, state: low}

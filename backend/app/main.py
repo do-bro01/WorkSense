@@ -13,15 +13,18 @@ from fastapi import FastAPI
 
 from backend.app.api.routes import router
 from backend.app.config import (
+    DEFAULT_CONTEXT_CONFIG,
     DEFAULT_ENVIRONMENT_CONFIG,
     DEFAULT_POSTURE_CONFIG,
     DEFAULT_SESSION_CONFIG,
     db_path_from_env,
+    load_context_config,
     load_environment_rules,
     load_posture_rule,
     load_session_rule,
 )
 from backend.app.database.db import Database
+from backend.app.services.context import ContextService
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
 from backend.app.services.session import SessionMonitor
@@ -41,6 +44,7 @@ def create_app(
     environment_config: Path = DEFAULT_ENVIRONMENT_CONFIG,
     posture_config: Path = DEFAULT_POSTURE_CONFIG,
     session_config: Path = DEFAULT_SESSION_CONFIG,
+    context_config: Path = DEFAULT_CONTEXT_CONFIG,
     clock: Callable[[], datetime] = utc_now,
 ) -> FastAPI:
     app = FastAPI(
@@ -63,6 +67,7 @@ def create_app(
     app.state.environment = environment
     app.state.posture = posture
     app.state.session = session
+    app.state.context = ContextService(load_context_config(context_config), db, environment, posture, session)
     app.state.clock = clock
     app.include_router(router)
     return app
