@@ -68,6 +68,11 @@ export interface ModeView {
   replay_speed: number | null
 }
 
+export interface ConnectionView {
+  connected: boolean
+  last_seen: string | null
+}
+
 export interface ContextOut {
   generated_at: string
   environment: EnvironmentView
@@ -77,6 +82,7 @@ export interface ContextOut {
   issues: Issue[]
   recommendation: Recommendation | null
   mode: ModeView
+  connections: { sensor: ConnectionView; camera: ConnectionView }
 }
 
 // GET /api/environment/history

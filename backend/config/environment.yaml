@@ -33,3 +33,8 @@ illuminance_lux:
   hysteresis: 30
   sustain_sec: 60
   ema_tau_sec: 10
+
+# 센서 연결 상태: 마지막 측정값이 이보다 오래되면 대시보드에 "연결 끊김"으로 표시한다
+# (ESP32 전송 주기 5~10초의 여러 배)
+connection:
+  sensor_stale_sec: 60

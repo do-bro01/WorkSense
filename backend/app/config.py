@@ -127,3 +127,8 @@ def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
             max_multiplier=float(raw["interventions"]["max_multiplier"]),
         ),
     )
+
+
+def load_sensor_stale_sec(path: Path = DEFAULT_ENVIRONMENT_CONFIG) -> float:
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return float(raw.get("connection", {}).get("sensor_stale_sec", 60))

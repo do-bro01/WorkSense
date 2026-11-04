@@ -23,6 +23,7 @@ from backend.app.config import (
     load_context_config,
     load_environment_rules,
     load_posture_rule,
+    load_sensor_stale_sec,
     load_session_rule,
 )
 from backend.app.database.db import Database
@@ -71,7 +72,10 @@ def create_app(
     app.state.environment = environment
     app.state.posture = posture
     app.state.session = session
-    app.state.context = ContextService(load_context_config(context_config), db, environment, posture, session)
+    app.state.sensor_stale_sec = load_sensor_stale_sec(environment_config)
+    app.state.context = ContextService(
+        load_context_config(context_config), db, environment, posture, session, app.state.sensor_stale_sec
+    )
     app.state.clock = clock
     app.state.clock_speed = clock_speed
     app.include_router(router)

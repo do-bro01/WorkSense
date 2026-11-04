@@ -77,6 +77,11 @@ export function clockText(minutes: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
 
+/** 마지막 수신 시각 → "14:03:12" (기록 재생 중에는 재생 서버 시각) */
+export function timeText(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleTimeString('ko-KR', { hour12: false }) : '-'
+}
+
 export function num(value: number | null | undefined, digits = 0): string {
   return value == null ? '-' : value.toLocaleString('ko-KR', { maximumFractionDigits: digits })
 }

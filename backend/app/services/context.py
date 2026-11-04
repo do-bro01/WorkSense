@@ -23,8 +23,10 @@ class ContextService:
         environment: EnvironmentMonitor,
         posture: PostureMonitor,
         session: SessionMonitor,
+        sensor_stale_sec: float = 60,
     ):
         self.cfg = cfg
+        self.sensor_stale_sec = sensor_stale_sec
         self.db = db
         self.environment = environment
         self.posture = posture
@@ -39,6 +41,11 @@ class ContextService:
         for action, outcome in db.decided_outcomes():
             self.penalty.record(action, outcome)
 
+    def sensor_fresh(self, now: datetime) -> bool:
+        """마지막 센서값이 sensor_stale_sec 안에 들어왔는가. 끊겼으면 환경 상태를 쓰지 않는다."""
+        latest = self.db.latest_sensor()
+        return latest is not None and (now - latest[0]).total_seconds() <= self.sensor_stale_sec
+
     def situation(self, now: datetime) -> Situation:
         snap = self.session.tracker.view(now)
         sample = self.db.latest_posture()
@@ -48,6 +55,14 @@ class ContextService:
         points = [(t, r.co2_ppm) for t, r in self.db.sensors_since(now - window) if r.co2_ppm is not None]
 
         env = self.environment
+        fresh = self.sensor_fresh(now)
+
+        def state(metric: str) -> str | None:
+            return env.state(metric) if fresh else None
+
+        def value(metric: str) -> float | None:
+            return env.smoothed(metric) if fresh else None
+
         return Situation(
             now=now,
             session_active=snap.active,
@@ -58,16 +73,17 @@ class ContextService:
             posture_state=self.posture.state(now),
             posture_since=self.posture.since(now),
             # 권고 이유에는 상태 판단과 같은 평활화 값을 쓴다 (원시값은 순간적으로 튈 수 있다)
-            co2_ppm=_round(env.smoothed("co2_ppm")),
-            co2_state=env.state("co2_ppm"),
+            # 센서가 끊겼으면 마지막 값으로 판단하지 않는다 (오래된 CO2로 환기 권고를 내지 않게)
+            co2_ppm=_round(value("co2_ppm")),
+            co2_state=state("co2_ppm"),
             co2_since=env.since("co2_ppm"),
             co2_trend=co2_trend(points, now, self.cfg.issues.co2_trend_window_min, self.cfg.issues.co2_trend_ppm_per_min),
-            temperature_c=env.smoothed("temperature_c"),
-            temperature_state=env.state("temperature_c"),
-            humidity_pct=env.smoothed("humidity_pct"),
-            humidity_state=env.state("humidity_pct"),
-            illuminance_lux=env.smoothed("illuminance_lux"),
-            light_state=env.state("illuminance_lux"),
+            temperature_c=value("temperature_c"),
+            temperature_state=state("temperature_c"),
+            humidity_pct=value("humidity_pct"),
+            humidity_state=state("humidity_pct"),
+            illuminance_lux=value("illuminance_lux"),
+            light_state=state("illuminance_lux"),
             break_count=snap.break_count,
         )
 
