@@ -485,6 +485,7 @@ WorkSense/
 | [docs/기획서/기획서_v2.md](docs/기획서/기획서_v2.md) | 최신 기획서 |
 | [docs/기획서/README.md](docs/기획서/README.md) | 기획서 버전과 변경 이력 |
 | [docs/데이터형식.md](docs/데이터형식.md) | 모듈 간 JSON 형식 (초안) |
+| [docs/specs/자세분석_프로세스.md](docs/specs/자세분석_프로세스.md) | 자세 분석 프로세스 구현 명세 (이동규 담당) |
 | [docs/구매목록.md](docs/구매목록.md) | 부품, 배선, 납땜 |
 | [docs/기획서/보완점.md](docs/기획서/보완점.md) | v1 검토 의견 |
 | [docs/presentation/기획발표.md](docs/presentation/기획발표.md) | 기획 발표 자료 |
