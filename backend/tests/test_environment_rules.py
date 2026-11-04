@@ -130,6 +130,25 @@ def test_last_value_at_skips_missing_values():
     assert tr.last_value_at == T0
 
 
+def test_after_a_long_gap_state_starts_over():
+    # 밤새 센서가 꺼졌다가 켜지면, 어제의 '환기 권장'을 유지 시간 동안 끌고 오지 않는다
+    tr = MetricTracker(CO2, reset_after_sec=60)
+    for i in range(20):
+        tr.update(T0 + timedelta(seconds=10 * i), 1700)
+    assert tr.state == "ventilate"
+    tr.update(T0 + timedelta(hours=10), 700)
+    assert tr.state == "normal"
+    assert tr.value == 700
+
+
+def test_short_gap_keeps_state():
+    tr = MetricTracker(CO2, reset_after_sec=60)
+    for i in range(20):
+        tr.update(T0 + timedelta(seconds=10 * i), 1700)
+    tr.update(T0 + timedelta(seconds=10 * 19 + 30), 700)
+    assert tr.state == "ventilate", "한 번 낮은 값은 유지 시간 전에는 상태를 바꾸지 않는다"
+
+
 def test_two_sided_bands_for_temperature():
     temp = MetricRule(
         bands=[Band("low", None), Band("ok", 18), Band("high", 27)],

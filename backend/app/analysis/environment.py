@@ -58,6 +58,8 @@ class MetricTracker:
     """지표 하나의 상태를 측정값이 들어올 때마다 갱신한다."""
 
     rule: MetricRule
+    # 값이 이보다 오래 끊겼다가 다시 오면 처음부터 판정한다 (센서를 껐다 켰을 때 예전 상태를 끌고 오지 않게)
+    reset_after_sec: float | None = None
     value: float | None = None  # 평활화한 값
     state: str | None = None
     since: datetime | None = None  # 현재 상태가 된 시각
@@ -73,6 +75,13 @@ class MetricTracker:
     def update(self, at: datetime, raw: float | None) -> None:
         if raw is None:
             return  # 센서 예열 중이거나 읽기 실패
+        if (
+            self.reset_after_sec is not None
+            and self.last_value_at is not None
+            and (at - self.last_value_at).total_seconds() > self.reset_after_sec
+        ):
+            self.value, self.state, self.since, self.last_value_at = None, None, None, None
+            self._candidate, self._candidate_since = None, None
         dt = (at - self.last_value_at).total_seconds() if self.last_value_at else 0.0
         self.value = ema_step(self.value, raw, dt, self.rule.ema_tau_sec)
         self.last_value_at = at

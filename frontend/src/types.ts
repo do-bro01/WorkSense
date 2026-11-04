@@ -70,7 +70,11 @@ export interface ModeView {
   replay_speed: number | null
   controlled: boolean
   paused_until: string | null
+  notify_mode: NotifyMode
 }
+
+// 알림 방식: 묶은 알림(행동 하나) / 따로 알림(문제마다). 평가에서 하루씩 번갈아 쓴다
+export type NotifyMode = 'combined' | 'separate'
 
 export type ControlReason = 'meeting' | 'user'
 
@@ -115,6 +119,7 @@ export interface OutcomeCounts {
   followed: number
   ignored: number
   pending: number
+  inappropriate: number
 }
 
 // GET /api/interventions/summary
@@ -122,4 +127,19 @@ export interface InterventionSummary {
   since: string | null
   overall: OutcomeCounts
   by_action: Record<string, OutcomeCounts>
+  by_mode: Record<string, OutcomeCounts>
+}
+
+// GET /api/interventions (개입 로그, 최근 것부터)
+export interface InterventionRecord {
+  id: number
+  issued_at: string
+  action: string
+  rule_id: string
+  message: string
+  reasons: string[]
+  outcome: 'pending' | 'followed' | 'ignored'
+  outcome_at: string | null
+  notify_mode: NotifyMode
+  inappropriate: boolean
 }

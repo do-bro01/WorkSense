@@ -226,3 +226,31 @@ def test_co2_trend_not_worsening_if_recently_flat_or_falling():
     points = [(T0 + timedelta(minutes=m), 800 + 30 * m) for m in range(0, 8)]
     points += [(T0 + timedelta(minutes=m), 1010 - 2 * (m - 8)) for m in (8, 8.5, 9, 9.5, 10)]
     assert co2_trend(points, T0 + timedelta(minutes=10), window_min=10, threshold=3) != "worsening"
+
+
+# ---------- 따로 알림 모드 (평가 비교용, PROJECT_GUIDE.md 11장) ----------
+
+
+def test_combined_mode_gives_one_action_for_two_issues():
+    result = Recommender(CFG).step(situation(posture_state="warning", co2_state="ventilate"))
+    assert [rec.action for rec, _ in result.new] == ["take_break_and_ventilate"]
+
+
+def test_separate_mode_alerts_each_issue_with_its_own_rule():
+    result = Recommender(CFG).step(situation(posture_state="warning", co2_state="ventilate"), mode="separate")
+    assert sorted(rec.action for rec, _ in result.new) == ["fix_posture", "ventilate"]
+    assert result.current is not None
+
+
+def test_separate_mode_skips_global_cooldown_but_keeps_per_action_cooldown():
+    rec = Recommender(CFG)
+    first = rec.step(situation(co2_state="ventilate"), mode="separate")
+    assert [r.action for r, _ in first.new] == ["ventilate"]
+    # 1분 뒤 자세 문제가 생기면 바로 알린다 (묶은 모드라면 권고 사이 10분 간격 때문에 기다린다)
+    later = rec.step(situation(minutes=1, co2_state="ventilate", posture_state="warning"), mode="separate")
+    assert [r.action for r, _ in later.new] == ["fix_posture"], "환기는 아직 쿨다운 중"
+
+
+def test_separate_mode_still_holds_while_paused():
+    result = Recommender(CFG).step(situation(posture_state="warning", co2_state="ventilate", paused=True), mode="separate")
+    assert result.new == ()

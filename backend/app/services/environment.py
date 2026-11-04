@@ -8,8 +8,8 @@ from backend.app.schemas import SensorReadingIn
 
 
 class EnvironmentMonitor:
-    def __init__(self, rules: dict[str, MetricRule]):
-        self.trackers = {metric: MetricTracker(rules[metric]) for metric in METRICS}
+    def __init__(self, rules: dict[str, MetricRule], reset_after_sec: float | None = None):
+        self.trackers = {metric: MetricTracker(rules[metric], reset_after_sec) for metric in METRICS}
 
     def update(self, received_at: datetime, reading: SensorReadingIn) -> None:
         for metric, tracker in self.trackers.items():

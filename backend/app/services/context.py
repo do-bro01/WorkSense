@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from backend.app.analysis.context import ContextConfig, Recommender, Situation, StepResult, co2_trend
+from backend.app.analysis.context import COMBINED, ContextConfig, Recommender, Situation, StepResult, co2_trend
 from backend.app.analysis.control import Control
 from backend.app.analysis.intervention import PENDING, Baseline, IgnorePenalty, PendingIntervention, judge
 from backend.app.database.db import Database
@@ -41,6 +41,9 @@ class ContextService:
         self.penalty = IgnorePenalty(cfg.interventions)
         self.recommender = Recommender(cfg, cooldown_multiplier=self.penalty.multiplier)
         self.last: StepResult | None = None
+        # 알림 방식: 마지막으로 바꾼 값 (없으면 묶은 알림)
+        changes = db.notify_mode_changes()
+        self.notify_mode, self.notify_mode_changed_at = (changes[-1][1], changes[-1][0]) if changes else (COMBINED, None)
 
         # 서버를 다시 켰을 때: 판단 중이던 권고, 마지막 권고 시각(쿨다운), 연속 무시 횟수를 되살린다
         self.pending: list[PendingIntervention] = db.pending_interventions()
@@ -105,17 +108,21 @@ class ContextService:
             break_count=snap.break_count,
         )
 
+    def set_notify_mode(self, mode: str, now: datetime) -> None:
+        self.db.set_notify_mode(mode, now)
+        self.notify_mode, self.notify_mode_changed_at = mode, now
+
     def evaluate(self, now: datetime) -> StepResult:
         """지금 상황을 판단한다. 새로 낸 권고는 개입 로그에 남기고, 판단 중인 권고의 결과를 갱신한다."""
         self.session.close_if_idle(now)
         sit = self.situation(now)
-        result = self.recommender.step(sit)
-        if result.issued:
-            baseline = Baseline(break_count=sit.break_count, co2_ppm=sit.co2_ppm)
-            new_id = self.db.insert_intervention(result.issued, result.issued_rule_id, baseline)
-            self.pending.append(PendingIntervention(new_id, result.issued.action, result.issued.issued_at, baseline))
+        result = self.recommender.step(sit, self.notify_mode)
+        baseline = Baseline(break_count=sit.break_count, co2_ppm=sit.co2_ppm)
+        for rec, rule_id in result.new:  # 묶은 알림은 많아야 1개, 따로 알림은 문제마다
+            new_id = self.db.insert_intervention(rec, rule_id, baseline, self.notify_mode)
+            self.pending.append(PendingIntervention(new_id, rec.action, rec.issued_at, baseline))
             if self.notify:
-                self.notify(*notification_text(result.issued))
+                self.notify(*notification_text(rec))
         self._judge_pending(sit)
         self.last = result
         return result

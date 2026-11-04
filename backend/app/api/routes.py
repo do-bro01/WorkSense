@@ -14,9 +14,13 @@ from backend.app.schemas import (
     ControlOut,
     EnvironmentPoint,
     EnvironmentView,
+    InterventionFeedbackIn,
     InterventionRecord,
     InterventionSummary,
     ModeView,
+    NotifyMode,
+    NotifyModeIn,
+    NotifyModeOut,
     PauseReason,
     PostureSampleIn,
     PostureStatus,
@@ -167,6 +171,27 @@ def recent_interventions(request: Request, limit: int = Query(50, ge=1, le=500))
     return _db(request).recent_interventions(limit)
 
 
+@router.post("/interventions/{intervention_id}/feedback")
+def intervention_feedback(intervention_id: int, body: InterventionFeedbackIn, request: Request) -> dict:
+    """대시보드에서 '부적절한 알림'을 표시하거나 지운다 (평가: 잘못된 알림 비율)."""
+    if not _db(request).set_intervention_feedback(intervention_id, body.inappropriate, _now(request)):
+        raise HTTPException(status_code=404, detail="그런 권고 기록이 없습니다")
+    return {"id": intervention_id, "inappropriate": body.inappropriate}
+
+
+@router.get("/settings/notify-mode")
+def get_notify_mode(request: Request) -> NotifyModeOut:
+    ctx = _context(request)
+    return NotifyModeOut(mode=ctx.notify_mode, changed_at=ctx.notify_mode_changed_at)
+
+
+@router.post("/settings/notify-mode")
+def set_notify_mode(body: NotifyModeIn, request: Request) -> NotifyModeOut:
+    """알림 방식을 바꾼다 (평가: 묶은 알림과 따로 알림을 하루씩 번갈아 쓴다)."""
+    _context(request).set_notify_mode(body.mode.value, _now(request))
+    return get_notify_mode(request)
+
+
 @router.get("/interventions/summary")
 def intervention_summary(
     request: Request, hours: int | None = Query(None, ge=1, le=24 * 365)
@@ -232,6 +257,7 @@ def current_context(request: Request) -> ContextOut:
         camera=ConnectionView(connected=camera_ok, last_seen=sample.captured_at if sample else None),
     )
 
+    mode = mode.model_copy(update={"notify_mode": NotifyMode(_context(request).notify_mode)})
     speed = request.app.state.clock_speed
     if speed != 1:
         mode = mode.model_copy(update={"replay_speed": speed})

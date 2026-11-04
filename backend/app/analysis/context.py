@@ -225,6 +225,19 @@ def first_matching_rule(issues: list[Issue], sit: Situation, rules: tuple[Rule, 
     return None
 
 
+def single_issue_matches(issues: list[Issue], sit: Situation, rules: tuple[Rule, ...]) -> list[Match]:
+    """따로 알림 모드: 문제마다 그 문제 하나만 보는 규칙 중 처음 맞는 것."""
+    out = []
+    for issue in issues:
+        for rule in rules:
+            if len(rule.require) == 1 and rule.require[0].type is issue.type:
+                match = rule_matches(rule, [issue], sit)
+                if match:
+                    out.append(match)
+                    break
+    return out
+
+
 def _duration(minutes: float) -> str:
     m = int(round(minutes))
     return f"{m // 60}시간 {m % 60}분" if m >= 60 else f"{m}분"
@@ -251,12 +264,23 @@ def reasons_for(match: Match, sit: Situation) -> list[str]:
 # ---------- 3. 알림 제어 ----------
 
 
+COMBINED = "combined"  # 묶은 알림: 행동 하나 (기본)
+SEPARATE = "separate"  # 따로 알림: 문제마다 하나 (평가에서 비교하는 기준 방식)
+
+
 @dataclass(frozen=True)
 class StepResult:
     issues: list[Issue]
     current: Recommendation | None  # 지금 화면에 보여줄 권고
-    issued: Recommendation | None  # 이번에 새로 낸 권고 (알림을 보낼 대상)
-    issued_rule_id: str | None = None
+    new: tuple[tuple[Recommendation, str], ...] = ()  # 이번에 새로 낸 (권고, 규칙 id). 알림과 개입 로그의 대상
+
+    @property
+    def issued(self) -> Recommendation | None:
+        return self.new[0][0] if self.new else None
+
+    @property
+    def issued_rule_id(self) -> str | None:
+        return self.new[0][1] if self.new else None
 
 
 def _no_penalty(action: str) -> float:
@@ -272,37 +296,65 @@ class Recommender:
     _current_rule: Rule | None = field(default=None, repr=False)
     _last_by_action: dict[str, datetime] = field(default_factory=dict, repr=False)
     _last_any: datetime | None = field(default=None, repr=False)
+    _separate_shown: dict[str, tuple[Rule, Recommendation]] = field(default_factory=dict, repr=False)
+    _mode: str = field(default=COMBINED, repr=False)
 
-    def step(self, sit: Situation) -> StepResult:
+    def step(self, sit: Situation, mode: str = COMBINED) -> StepResult:
+        if mode != self._mode:
+            # 방식을 바꾸면 화면에 남은 권고를 비우고 새로 판단한다 (쿨다운 기록은 유지)
+            self._current, self._current_rule, self._separate_shown = None, None, {}
+            self._mode = mode
         issues = build_issues(sit, self.cfg.issues)
         if sit.hold:
-            return StepResult(issues, None, None)
+            return StepResult(issues, None)
+        if mode == SEPARATE:
+            return self._step_separate(issues, sit)
 
         match = first_matching_rule(issues, sit, self.cfg.rules)
         if match is None:
             self._current, self._current_rule = None, None
-            return StepResult(issues, None, None)
+            return StepResult(issues, None)
 
         if self._can_issue(match.rule, sit.now):
-            rec = Recommendation(
-                action=match.rule.action,
-                message=match.rule.message,
-                reasons=reasons_for(match, sit),
-                issued_at=sit.now,
-                cooldown_until=sit.now + self._cooldown(match.rule),
-            )
+            rec = self._issue(match, sit)
             self._current, self._current_rule = rec, match.rule
-            self._last_by_action[rec.action] = sit.now
-            self._last_any = sit.now
-            return StepResult(issues, rec, rec, match.rule.id)
+            return StepResult(issues, rec, ((rec, match.rule.id),))
 
         # 새로 낼 수 없으면, 이미 낸 권고가 아직 유효할 때만 계속 보여준다
         if self._current_rule and rule_matches(self._current_rule, issues, sit):
-            return StepResult(issues, self._current, None)
+            return StepResult(issues, self._current)
         if self._current and self._current.action == match.rule.action:
-            return StepResult(issues, self._current, None)
+            return StepResult(issues, self._current)
         self._current, self._current_rule = None, None
-        return StepResult(issues, None, None)
+        return StepResult(issues, None)
+
+    def _step_separate(self, issues: list[Issue], sit: Situation) -> StepResult:
+        """문제마다 따로 알린다. 같은 행동의 쿨다운은 지키지만 권고 사이 전체 간격(global cooldown)은 두지 않는다."""
+        new, shown = [], {}
+        for match in single_issue_matches(issues, sit, self.cfg.rules):
+            rule = match.rule
+            if self._can_issue(rule, sit.now, use_global=False):
+                rec = self._issue(match, sit)
+                new.append((rec, rule.id))
+                shown[rule.id] = (rule, rec)
+            elif rule.id in self._separate_shown:
+                shown[rule.id] = self._separate_shown[rule.id]
+        self._separate_shown = shown
+        # 화면에는 가장 최근에 낸 것 하나를 보여준다
+        current = max((rec for _, rec in shown.values()), key=lambda r: r.issued_at, default=None)
+        return StepResult(issues, current, tuple(new))
+
+    def _issue(self, match: Match, sit: Situation) -> Recommendation:
+        rec = Recommendation(
+            action=match.rule.action,
+            message=match.rule.message,
+            reasons=reasons_for(match, sit),
+            issued_at=sit.now,
+            cooldown_until=sit.now + self._cooldown(match.rule),
+        )
+        self._last_by_action[rec.action] = sit.now
+        self._last_any = sit.now
+        return rec
 
     def restore(self, last_by_action: dict[str, datetime], last_any: datetime | None) -> None:
         """서버를 다시 켰을 때 개입 로그에서 마지막 권고 시각을 되살린다."""
@@ -312,10 +364,10 @@ class Recommender:
     def _cooldown(self, rule: Rule) -> timedelta:
         return timedelta(minutes=rule.cooldown_min * self.cooldown_multiplier(rule.action))
 
-    def _can_issue(self, rule: Rule, now: datetime) -> bool:
+    def _can_issue(self, rule: Rule, now: datetime, use_global: bool = True) -> bool:
         last = self._last_by_action.get(rule.action)
         if last is not None and now - last < self._cooldown(rule):
             return False
-        if self._last_any is not None and now - self._last_any < timedelta(minutes=self.cfg.global_cooldown_min):
+        if use_global and self._last_any is not None and now - self._last_any < timedelta(minutes=self.cfg.global_cooldown_min):
             return False
         return True

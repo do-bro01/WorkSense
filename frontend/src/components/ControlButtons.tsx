@@ -1,12 +1,8 @@
 import { useState } from 'react'
 import type { ControlReason, ModeView } from '../types'
+import { hhmm } from '../format'
 
 type Body = { paused: true; pause_reason: ControlReason } | { paused: false }
-
-/** "14:30" (자동으로 풀리는 시각) */
-function untilText(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
-}
 
 // 회의 모드·일시정지 (PROJECT_GUIDE.md 7장). 켜면 서버가 권고·알림을 보류하고 자세 분석이 카메라를 닫는다.
 export function ControlButtons({ mode, onChange }: { mode: ModeView; onChange: () => void }) {
@@ -31,7 +27,7 @@ export function ControlButtons({ mode, onChange }: { mode: ModeView; onChange: (
   }
 
   if (mode.controlled) {
-    const until = untilText(mode.paused_until)
+    const until = mode.paused_until ? hhmm(mode.paused_until) : ''
     return (
       <span className="ctl">
         <button className="resume" disabled={busy} onClick={() => send({ paused: false })}
