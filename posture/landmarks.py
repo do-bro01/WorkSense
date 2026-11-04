@@ -40,21 +40,12 @@ class Detector:
         )
 
     def detect(self, frame_bgr: np.ndarray) -> Landmarks | None:
-        """사람(어깨·코)을 못 찾으면 None. 얼굴만 못 찾으면 얼굴 점이 None인 Landmarks."""
+        """얼굴도 몸도 못 찾으면 None. 하나만 찾으면 못 찾은 쪽 점이 None인 Landmarks."""
         h, w = frame_bgr.shape[:2]
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
 
-        pose = self.pose.detect(image)
-        if not pose.pose_landmarks:
-            return None
-        body = pose.pose_landmarks[0]
-
         def px(lm, visibility: float = 1.0) -> Point:
             return Point(lm.x * w, lm.y * h, visibility)
-
-        def body_point(i: int) -> Point:
-            lm = body[i]
-            return px(lm, lm.visibility if lm.visibility is not None else 0.0)
 
         face = self.face.detect(image)
         face_left = face_right = forehead = rotation = None
@@ -64,14 +55,29 @@ class Detector:
             if face.facial_transformation_matrixes:
                 rotation = np.asarray(face.facial_transformation_matrixes[0])[:3, :3].tolist()
 
+        # 어깨가 화면 아래로 잘리면 몸을 못 찾을 수 있다. 얼굴만 있어도 쓸 수 있는 프레임이다
+        nose = shoulder_a = shoulder_b = None
+        pose = self.pose.detect(image)
+        if pose.pose_landmarks:
+            body = pose.pose_landmarks[0]
+
+            def body_point(i: int) -> Point:
+                lm = body[i]
+                return px(lm, lm.visibility if lm.visibility is not None else 0.0)
+
+            nose, shoulder_a, shoulder_b = body_point(NOSE), body_point(LEFT_SHOULDER), body_point(RIGHT_SHOULDER)
+
+        if face_left is None and nose is None:
+            return None
         return Landmarks(
-            nose=body_point(NOSE),
-            shoulder_a=body_point(LEFT_SHOULDER),
-            shoulder_b=body_point(RIGHT_SHOULDER),
             face_left=face_left,
             face_right=face_right,
             forehead=forehead,
             rotation=rotation,
+            nose=nose,
+            shoulder_a=shoulder_a,
+            shoulder_b=shoulder_b,
+            image_width=w,
             image_height=h,
         )
 

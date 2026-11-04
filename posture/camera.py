@@ -18,6 +18,11 @@ else:
     BACKENDS = [("ANY", cv2.CAP_ANY)]
 
 
+# 밝기 평균(0~255)이 이보다 낮으면 검은 화면으로 본다. M1에서 가림막을 닫았을 때 0.1~0.2였다
+BLACK_FRAME_MEAN = 2.0
+BLOCKED_HINT = "화면이 검게만 들어옵니다. 카메라 가림막, 카메라 끄기 키, OS 카메라 권한을 확인하세요."
+
+
 class CameraUnavailable(RuntimeError):
     """카메라가 없거나 다른 앱이 쓰고 있다."""
 
@@ -40,7 +45,18 @@ class Camera:
                 return
             cap.release()
         tried = ", ".join(name for name, _ in self.backends)
-        raise CameraUnavailable(f"카메라 {self.index}번을 열 수 없습니다 (시도: {tried}). 다른 앱이 쓰고 있는지 확인하세요.")
+        message = f"카메라 {self.index}번을 열 수 없습니다 (시도: {tried}). 다른 앱이 쓰고 있는지 확인하세요."
+        if sys.platform == "darwin":
+            # 맥은 권한이 없으면 열기에 실패한다. 권한은 Python이 아니라 실행한 앱(터미널, VS Code)에 준다
+            message += (
+                "\n맥이면 카메라 권한을 확인하세요: 시스템 설정 → 개인정보 보호 및 보안 → 카메라 → "
+                "실행한 앱(터미널 또는 VS Code)을 켠 뒤, 그 앱을 다시 실행합니다."
+            )
+        raise CameraUnavailable(message)
+
+    def looks_blocked(self, frame: np.ndarray) -> bool:
+        """프레임이 거의 완전히 검으면 가림막·카메라 끄기 키를 의심한다. 윈도우는 이때도 열기에 성공한다."""
+        return float(frame.mean()) < BLACK_FRAME_MEAN
 
     def read(self) -> np.ndarray | None:
         if self._cap is None:
