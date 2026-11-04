@@ -1,10 +1,13 @@
 """현재 상황을 모아 Context Engine에 넣고, 권고와 개입 로그를 관리한다."""
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from backend.app.analysis.context import ContextConfig, Recommender, Situation, StepResult, co2_trend
+from backend.app.analysis.control import Control
 from backend.app.analysis.intervention import PENDING, Baseline, IgnorePenalty, PendingIntervention, judge
 from backend.app.database.db import Database
+from backend.app.notify import notification_text
 from backend.app.schemas import PostureStatus
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
@@ -24,8 +27,12 @@ class ContextService:
         posture: PostureMonitor,
         session: SessionMonitor,
         sensor_stale_sec: float = 60,
+        control: Control | None = None,
+        notify: Callable[[str, str], object] | None = None,
     ):
         self.cfg = cfg
+        self.control = control if control is not None else Control(0)
+        self.notify = notify  # 새 권고를 데스크톱 알림으로 보낸다. None이면 보내지 않는다
         self.sensor_stale_sec = sensor_stale_sec
         self.db = db
         self.environment = environment
@@ -49,7 +56,10 @@ class ContextService:
     def situation(self, now: datetime) -> Situation:
         snap = self.session.tracker.view(now)
         sample = self.db.latest_posture()
-        paused = sample is not None and sample.status in (PostureStatus.paused, PostureStatus.camera_unavailable)
+        # 대시보드에서 켠 일시정지는 자세 분석 프로세스가 반영하기 전이라도 바로 적용한다
+        paused = self.control.state(now).paused or (
+            sample is not None and sample.status in (PostureStatus.paused, PostureStatus.camera_unavailable)
+        )
 
         window = timedelta(minutes=self.cfg.issues.co2_trend_window_min)
         points = [(t, r.co2_ppm) for t, r in self.db.sensors_since(now - window) if r.co2_ppm is not None]
@@ -96,6 +106,8 @@ class ContextService:
             baseline = Baseline(break_count=sit.break_count, co2_ppm=sit.co2_ppm)
             new_id = self.db.insert_intervention(result.issued, result.issued_rule_id, baseline)
             self.pending.append(PendingIntervention(new_id, result.issued.action, result.issued.issued_at, baseline))
+            if self.notify:
+                self.notify(*notification_text(result.issued))
         self._judge_pending(sit)
         self.last = result
         return result

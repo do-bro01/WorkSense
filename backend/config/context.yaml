@@ -14,6 +14,10 @@ issues:
 notify:
   global_cooldown_min: 10      # 어떤 권고든 새로 내고 나면 이 시간 동안은 다른 권고도 새로 내지 않는다
 
+# 회의 모드·일시정지 (대시보드 버튼, /api/control)
+control:
+  auto_resume_min: 60          # 켠 뒤 이 시간이 지나면 자동으로 풀린다 (0이면 자동 해제 없음)
+
 # require: 모든 조건이 맞아야 한다. 조건 항목
 #   type: posture / co2 / temperature / humidity / light / sitting
 #   min_severity: caution < warning < bad

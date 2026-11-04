@@ -12,10 +12,12 @@ export function RecommendationBox({ context }: { context: ContextOut }) {
       </section>
     )
   }
-  if (context.issues.length === 0) return null
+  const paused = context.mode.paused
+  if (context.issues.length === 0 && !paused) return null
   return (
     <section className="notice">
-      {context.mode.paused ? '일시정지 중이라 권고를 보류합니다. ' : ''}
+      {/* 일시정지 중에는 문제가 없어도 보류 중임을 알린다 */}
+      {paused ? '일시정지 중이라 권고와 알림을 보류합니다. ' : ''}
       {context.issues
         .map((i) => `${ISSUE_LABELS[i.type]} ${SEVERITY_LABELS[i.severity]}${i.trend === 'worsening' ? '(악화 중)' : ''}`)
         .join(' · ')}

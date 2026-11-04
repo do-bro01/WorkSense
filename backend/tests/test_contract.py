@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from backend.app.schemas import (
     CalibrationIn,
     ContextOut,
+    ControlIn,
     PostureSampleIn,
     SensorReadingIn,
 )
@@ -23,6 +24,7 @@ CASES = [
     ("posture_paused.json", PostureSampleIn),
     ("calibration.json", CalibrationIn),
     ("context.json", ContextOut),
+    ("control.json", ControlIn),
 ]
 
 

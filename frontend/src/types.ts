@@ -66,7 +66,11 @@ export interface ModeView {
   pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | null
   camera_mode: 'continuous' | 'interval' | null
   replay_speed: number | null
+  controlled: boolean
+  paused_until: string | null
 }
+
+export type ControlReason = 'meeting' | 'user'
 
 export interface ConnectionView {
   connected: boolean

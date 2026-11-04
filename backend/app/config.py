@@ -132,3 +132,8 @@ def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
 def load_sensor_stale_sec(path: Path = DEFAULT_ENVIRONMENT_CONFIG) -> float:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return float(raw.get("connection", {}).get("sensor_stale_sec", 60))
+
+
+def load_control_auto_resume_min(path: Path = DEFAULT_CONTEXT_CONFIG) -> float:
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return float(raw.get("control", {}).get("auto_resume_min", 60))
