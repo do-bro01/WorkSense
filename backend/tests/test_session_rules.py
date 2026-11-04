@@ -15,7 +15,7 @@ RULE = SessionRule(break_after_sec=120, end_after_sec=1800, max_gap_sec=90)
 def s(sec: float, kind: str = "ok") -> PostureSampleIn:
     base = {"captured_at": T0 + timedelta(seconds=sec), "camera_mode": "continuous"}
     if kind == "ok":
-        base |= {"status": "ok", "features": {"face_scale_ratio": 1.0, "neck_ratio": 1.0, "head_pitch_delta_deg": 0}}
+        base |= {"status": "ok", "features": {"face_scale_ratio": 1.0, "head_top_ratio": 1.0, "head_pitch_delta_deg": 0}}
     elif kind == "paused":
         base |= {"status": "paused", "pause_reason": "meeting"}
     else:

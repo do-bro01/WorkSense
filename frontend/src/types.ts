@@ -3,10 +3,12 @@
 
 export type PostureState = 'good' | 'warning' | 'bad' | 'unknown'
 
+// 얼굴 값은 항상 있고, 어깨 값(neck_ratio, shoulder_*)은 어깨가 화면에 보일 때만 있다
 export interface PostureFeatures {
   face_scale_ratio: number
-  neck_ratio: number
+  head_top_ratio: number
   head_pitch_delta_deg: number
+  neck_ratio: number | null
   shoulder_height_ratio: number | null
   shoulder_tilt_delta_deg: number | null
 }

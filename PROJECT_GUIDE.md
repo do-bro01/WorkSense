@@ -150,20 +150,23 @@
 
 ### 특징값
 
-정면 카메라는 앞뒤 거리를 직접 재지 못하므로 **비율과 각도**를 쓴다. 얼굴 크기 같은 절대값은 그대로 쓰지 않는다.
+정면 카메라는 앞뒤 거리를 직접 재지 못하므로 **바른 자세 대비 비율과 각도**를 쓴다. **얼굴 값을 기본으로 하고, 어깨 값은 어깨가 화면에 보일 때만 보조로 쓴다** (2026-11-04 결정). 노트북 내장 카메라는 어깨가 화면 아래로 잘리는 경우가 많아서다.
 
 | 특징값 (JSON 키) | 계산 | 의미 |
 | --- | --- | --- |
-| 화면 접근도 (`face_scale_ratio`) | 얼굴 크기 ÷ 어깨 폭 | 몸 전체가 다가가면 그대로, 목만 빠지면 커진다 |
-| 목·머리 전방 이동 (`neck_ratio`) | 코–어깨선 세로 거리 ÷ 어깨 폭 | 머리가 어깨 쪽으로 내려오면 작아진다 |
+| 머리 높이 (`head_top_ratio`) | 이마 끝 y ÷ 화면 높이 | **판정의 주 기준.** 목 빼기·고개 숙이기·구부정에서 커지고, 다가가기에서는 작아진다 |
 | 고개 숙임 각도 (`head_pitch_delta_deg`) | Face Landmarker 머리 회전 행렬의 pitch | 숙이면 + |
-| 어깨 높이 (`shoulder_height_ratio`) | 화면 속 어깨선 y좌표 | 화면 y는 위가 0이라 커지면 어깨가 내려간 것 |
-| 어깨 기울기 (`shoulder_tilt_delta_deg`) | 어깨선 각도 | 화면에서 오른쪽 어깨가 더 낮아지면 + |
+| 화면 접근도 (`face_scale_ratio`) | 얼굴 폭 ÷ 화면 폭 | 다가가면 커진다. 그 자체로는 나쁜 자세로 보지 않는다 |
+| 목·머리 전방 이동 (`neck_ratio`) | 코–어깨선 세로 거리 ÷ 어깨 폭 | 어깨가 보일 때만. 머리가 어깨 쪽으로 내려오면 작아진다 |
+| 어깨 높이 (`shoulder_height_ratio`) | 화면 속 어깨선 y좌표 | 어깨가 보일 때만. 커지면 어깨가 내려간 것 |
+| 어깨 기울기 (`shoulder_tilt_delta_deg`) | 어깨선 각도 | 어깨가 보일 때만. 화면에서 오른쪽 어깨가 더 낮아지면 + |
+
+- **M1 실험 결과로 바꿨다** ([자세분석_프로세스.md](docs/specs/자세분석_프로세스.md) "M1 결과"): 처음 계획한 "얼굴 크기 ÷ 어깨 폭"으로는 화면에 다가가기와 목 빼기가 구별되지 않았고, 이마 높이가 가장 잘 구별했다. 분류기 학습 전 서버 규칙은 `head_top_ratio > 1.15` 또는 pitch > 20°다.
 
 - 모든 값은 calibration 기준 대비다. `_ratio`는 1.0, `_delta_deg`는 0이 기준과 같다. 자세한 규칙은 [docs/데이터형식.md](docs/데이터형식.md) 2번을 따른다.
 
 - 어깨는 Pose Landmarker, 얼굴 점과 머리 각도는 Face Landmarker에서 얻는다. 책상에 가려지는 골반 랜드마크는 쓰지 않는다.
-- 랜드마크의 visibility가 낮은 프레임은 버린다.
+- 얼굴을 못 찾으면 그 프레임은 버린다 (`no_person`). 어깨 visibility가 낮으면 어깨 값만 비운다.
 
 ### calibration (필수)
 
@@ -326,8 +329,8 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 | 테이블 | 주요 컬럼 | 상태 |
 | --- | --- | --- |
 | `sensor_readings` | id, received_at, device_id, co2_ppm, temperature_c, humidity_pct, illuminance_lux, uptime_ms | 구현 |
-| `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
-| `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, neck, head_pitch_deg, shoulder_height, shoulder_tilt_deg | 구현 |
+| `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, head_top_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
+| `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, head_top, head_pitch_deg, neck, shoulder_height, shoulder_tilt_deg (v1.0 이전 기록은 `calibrations_v1`) | 구현 |
 | `work_sessions` | id, started_at, ended_at, work_minutes, break_count, warning_posture_minutes, bad_posture_minutes, bad_sample_minutes, avg_co2_ppm, max_co2_ppm, avg_temperature_c | 구현 |
 | `interventions` | id, issued_at, action, rule_id, message, reasons(JSON), baseline_break_count, baseline_co2_ppm, outcome(pending/followed/ignored), outcome_at | 구현 |
 | `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name | 예정 (P1) |

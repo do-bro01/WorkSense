@@ -65,9 +65,16 @@ class PostureFeatures(_Strict):
     `_ratio`는 기준 대비 비율이라 1.0이 기준과 같고, `_delta_deg`는 기준과의 차이라 0이 기준과 같다.
     """
 
-    face_scale_ratio: float = Field(gt=0, description="얼굴 크기 ÷ 어깨 폭, 기준 대비 비율. 화면에 다가가 목을 빼면 커진다")
-    neck_ratio: float = Field(gt=0, description="코–어깨선 세로 거리 ÷ 어깨 폭, 기준 대비 비율. 머리가 어깨 쪽으로 내려오면 작아진다")
+    # 얼굴만으로 계산하는 값 (필수). 노트북 카메라는 어깨가 화면 아래로 잘리는 경우가 많다
+    face_scale_ratio: float = Field(gt=0, description="얼굴 폭 ÷ 화면 폭, 기준 대비 비율. 화면에 다가가면 커진다")
+    head_top_ratio: float = Field(
+        gt=0, description="이마 끝(Face 10번) y ÷ 화면 높이, 기준 대비 비율. 화면 y는 위가 0이라 커지면 머리가 내려간 것"
+    )
     head_pitch_delta_deg: float = Field(description="고개 숙임 각도, 기준과의 차이(도). 숙이면 +")
+    # 어깨가 보일 때만 보내는 값
+    neck_ratio: float | None = Field(
+        default=None, gt=0, description="코–어깨선 세로 거리 ÷ 어깨 폭, 기준 대비 비율. 머리가 어깨 쪽으로 내려오면 작아진다"
+    )
     shoulder_height_ratio: float | None = Field(
         default=None, gt=0, description="화면 속 어깨선의 y좌표, 기준 대비 비율. 화면 y는 위가 0이라 커지면 어깨가 내려간 것"
     )
@@ -106,9 +113,11 @@ class PostureSampleIn(_Strict):
 class CalibrationBaseline(_Strict):
     """바른 자세의 절대값. 이후 특징값은 이 값 대비 비율로 계산한다."""
 
-    face_scale: float = Field(gt=0)
-    neck: float = Field(gt=0)
+    face_scale: float = Field(gt=0, description="얼굴 폭 ÷ 화면 폭")
+    head_top: float = Field(gt=0, description="이마 끝 y ÷ 화면 높이")
     head_pitch_deg: float
+    # 어깨가 보일 때만
+    neck: float | None = Field(default=None, gt=0)
     shoulder_height: float | None = Field(default=None, gt=0)
     shoulder_tilt_deg: float | None = None
 

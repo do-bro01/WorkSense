@@ -26,6 +26,7 @@ from backend.app.schemas import (
     SessionRecord,
 )
 
+# 표는 세 덩어리로 만든다. calibrations는 예전 DB를 고친 뒤에 만들어야 해서 따로 둔다 (_migrate_face_features)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sensor_readings (
     id INTEGER PRIMARY KEY,
@@ -53,10 +54,14 @@ CREATE TABLE IF NOT EXISTS posture_readings (
     bad_prob REAL,
     label TEXT,
     pause_reason TEXT,
-    calibration_id INTEGER
+    calibration_id INTEGER,
+    head_top_ratio REAL
 );
 CREATE INDEX IF NOT EXISTS idx_posture_captured_at ON posture_readings (captured_at);
 
+"""
+
+CALIBRATIONS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS calibrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     saved_at TEXT NOT NULL,
@@ -64,11 +69,15 @@ CREATE TABLE IF NOT EXISTS calibrations (
     duration_sec REAL NOT NULL,
     sample_count INTEGER NOT NULL,
     face_scale REAL NOT NULL,
-    neck REAL NOT NULL,
+    head_top REAL NOT NULL,
     head_pitch_deg REAL NOT NULL,
+    neck REAL,
     shoulder_height REAL,
     shoulder_tilt_deg REAL
 );
+"""
+
+SCHEMA_REST = """
 
 CREATE TABLE IF NOT EXISTS work_sessions (
     id INTEGER PRIMARY KEY,
@@ -101,6 +110,7 @@ CREATE INDEX IF NOT EXISTS idx_interventions_issued_at ON interventions (issued_
 
 FEATURE_COLUMNS = (
     "face_scale_ratio",
+    "head_top_ratio",
     "neck_ratio",
     "head_pitch_delta_deg",
     "shoulder_height_ratio",
@@ -127,7 +137,29 @@ class Database:
             if str(path) != ":memory:":
                 self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.executescript(SCHEMA)
+            self._migrate_face_features()
+            self._conn.executescript(CALIBRATIONS_SCHEMA + SCHEMA_REST)
             self._conn.commit()
+
+    def _migrate_face_features(self) -> None:
+        """형식 v1.0(얼굴 기준 특징값) 이전에 만든 DB를 고친다. 이미 고쳤으면 아무것도 하지 않는다.
+
+        - 자세 기록: head_top_ratio 열을 붙인다. 예전 ok 샘플은 이 값이 없어 읽을 때 건너뛴다.
+        - calibration: 이마 높이 기준이 없어 쓸 수 없다. 지우지 않고 calibrations_v1로 이름만 바꿔 두고,
+          새 표의 번호는 예전 번호 뒤에서 이어 간다.
+        """
+        def columns(table: str) -> set[str]:
+            return {r["name"] for r in self._conn.execute(f"PRAGMA table_info({table})")}
+
+        if "head_top_ratio" not in columns("posture_readings"):
+            self._conn.execute("ALTER TABLE posture_readings ADD COLUMN head_top_ratio REAL")
+        old = columns("calibrations")
+        if old and "head_top" not in old:
+            last_id = self._conn.execute("SELECT MAX(id) FROM calibrations").fetchone()[0]
+            self._conn.execute("ALTER TABLE calibrations RENAME TO calibrations_v1")
+            self._conn.executescript(CALIBRATIONS_SCHEMA)
+            if last_id:
+                self._conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('calibrations', ?)", (last_id,))
 
     def close(self) -> None:
         with self._lock:
@@ -198,9 +230,11 @@ class Database:
     def insert_posture(self, sample: PostureSampleIn, received_at: datetime) -> None:
         f = sample.features
         self._write(
-            "INSERT INTO posture_readings (captured_at, received_at, status, camera_mode, face_scale_ratio,"
-            " neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob,"
-            " label, pause_reason, calibration_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO posture_readings (captured_at, received_at, status, camera_mode, "
+            + ", ".join(FEATURE_COLUMNS)
+            + ", bad_prob, label, pause_reason, calibration_id) VALUES ("
+            + ", ".join("?" * (len(FEATURE_COLUMNS) + 8))
+            + ")",
             (
                 _iso(sample.captured_at),
                 _iso(received_at),
@@ -214,9 +248,11 @@ class Database:
             ),
         )
 
-    def _posture_row(self, row: sqlite3.Row) -> PostureSampleIn:
+    def _posture_row(self, row: sqlite3.Row) -> PostureSampleIn | None:
         features = None
         if row["face_scale_ratio"] is not None:
+            if row["head_top_ratio"] is None:
+                return None  # 형식 v1.0 이전 샘플 (이마 높이 없음)
             features = PostureFeatures(**{c: row[c] for c in FEATURE_COLUMNS})
         return PostureSampleIn(
             captured_at=_dt(row["captured_at"]),
@@ -234,33 +270,35 @@ class Database:
             "SELECT * FROM posture_readings WHERE captured_at >= ? AND captured_at <= ? ORDER BY captured_at, id",
             (_iso(start), _iso(end)),
         )
-        return [self._posture_row(r) for r in rows]
+        return [p for p in map(self._posture_row, rows) if p is not None]
 
     def latest_posture(self) -> PostureSampleIn | None:
-        rows = self._query("SELECT * FROM posture_readings ORDER BY captured_at DESC, id DESC LIMIT 1")
-        return self._posture_row(rows[0]) if rows else None
+        # 형식 v1.0 이전 샘플은 건너뛰고 가장 최근의 읽을 수 있는 샘플
+        rows = self._query("SELECT * FROM posture_readings ORDER BY captured_at DESC, id DESC LIMIT 20")
+        return next((p for p in map(self._posture_row, rows) if p is not None), None)
 
     def postures_since(self, since: datetime) -> list[PostureSampleIn]:
         rows = self._query(
             "SELECT * FROM posture_readings WHERE captured_at >= ? ORDER BY captured_at, id", (_iso(since),)
         )
-        return [self._posture_row(r) for r in rows]
+        return [p for p in map(self._posture_row, rows) if p is not None]
 
     # ---------- calibration ----------
 
     def insert_calibration(self, cal: CalibrationIn, saved_at: datetime) -> int:
         b = cal.baseline
         return self._write(
-            "INSERT INTO calibrations (saved_at, captured_at, duration_sec, sample_count, face_scale, neck,"
-            " head_pitch_deg, shoulder_height, shoulder_tilt_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO calibrations (saved_at, captured_at, duration_sec, sample_count, face_scale, head_top,"
+            " head_pitch_deg, neck, shoulder_height, shoulder_tilt_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 _iso(saved_at),
                 _iso(cal.captured_at),
                 cal.duration_sec,
                 cal.sample_count,
                 b.face_scale,
-                b.neck,
+                b.head_top,
                 b.head_pitch_deg,
+                b.neck,
                 b.shoulder_height,
                 b.shoulder_tilt_deg,
             ),
@@ -278,8 +316,9 @@ class Database:
             sample_count=r["sample_count"],
             baseline=CalibrationBaseline(
                 face_scale=r["face_scale"],
-                neck=r["neck"],
+                head_top=r["head_top"],
                 head_pitch_deg=r["head_pitch_deg"],
+                neck=r["neck"],
                 shoulder_height=r["shoulder_height"],
                 shoulder_tilt_deg=r["shoulder_tilt_deg"],
             ),

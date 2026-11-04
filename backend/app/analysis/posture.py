@@ -19,8 +19,7 @@ class ClassifyRule:
     """
 
     bad_prob_threshold: float
-    face_scale_ratio_max: float  # 이보다 크면 화면에 너무 다가감
-    neck_ratio_min: float  # 이보다 작으면 머리가 어깨 쪽으로 내려옴
+    head_top_ratio_max: float  # 이보다 크면 머리가 화면에서 내려감 (목 빼기, 고개 숙이기, 구부정)
     head_pitch_delta_deg_max: float  # 이보다 크면 고개를 너무 숙임
 
 
@@ -43,11 +42,8 @@ def is_bad_sample(sample: PostureSampleIn, rule: ClassifyRule) -> bool | None:
     if sample.bad_prob is not None:
         return sample.bad_prob >= rule.bad_prob_threshold
     f = sample.features
-    return (
-        f.face_scale_ratio > rule.face_scale_ratio_max
-        or f.neck_ratio < rule.neck_ratio_min
-        or f.head_pitch_delta_deg > rule.head_pitch_delta_deg_max
-    )
+    # 얼굴 값만 쓴다. 화면에 다가가기(face_scale 증가, 이마는 올라감)는 나쁜 자세로 보지 않는다 (M1 실험)
+    return f.head_top_ratio > rule.head_top_ratio_max or f.head_pitch_delta_deg > rule.head_pitch_delta_deg_max
 
 
 @dataclass

@@ -17,22 +17,32 @@ import httpx
 DEFAULT_URL = os.environ.get("WORKSENSE_API_URL", "http://127.0.0.1:8000")
 
 
+# 어깨가 화면 아래로 잘려 어깨 값을 못 재는 비율 (맥북 내장 카메라에서 흔하다)
+SHOULDER_HIDDEN_RATE = 0.3
+
+
 def sample(bad: bool) -> dict:
+    # 값의 크기는 M1 실험(docs/specs/자세분석_프로세스.md "M1 결과")의 목 빼기·고개 숙이기 근처로 잡았다
     if bad:
-        face, neck, pitch = random.gauss(1.14, 0.03), random.gauss(0.84, 0.03), random.gauss(14, 2)
+        face, top, pitch, neck = random.gauss(1.05, 0.03), random.gauss(1.30, 0.04), random.gauss(14, 3), random.gauss(0.80, 0.04)
         prob = random.uniform(0.65, 0.95)
     else:
-        face, neck, pitch = random.gauss(1.01, 0.02), random.gauss(0.99, 0.02), random.gauss(2, 1.5)
+        face, top, pitch, neck = random.gauss(1.0, 0.02), random.gauss(1.0, 0.02), random.gauss(2, 1.5), random.gauss(1.0, 0.02)
         prob = random.uniform(0.02, 0.3)
-    return {
-        "features": {
-            "face_scale_ratio": round(face, 3),
+    features = {
+        "face_scale_ratio": round(face, 3),
+        # 화면 y는 위가 0이라 머리가 내려가면 비율이 커진다
+        "head_top_ratio": round(top, 3),
+        "head_pitch_delta_deg": round(pitch, 1),
+    }
+    if random.random() >= SHOULDER_HIDDEN_RATE:
+        features |= {
             "neck_ratio": round(neck, 3),
-            "head_pitch_delta_deg": round(pitch, 1),
-            # 화면 y는 위가 0이라 어깨가 내려가면 비율이 커진다
             "shoulder_height_ratio": round(random.gauss(1.03 if bad else 1.0, 0.01), 3),
             "shoulder_tilt_delta_deg": round(random.gauss(0, 1.5), 1),
-        },
+        }
+    return {
+        "features": features,
         "bad_prob": round(prob, 2),
         "label": "bad" if prob >= 0.5 else "good",
     }

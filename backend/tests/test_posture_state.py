@@ -23,14 +23,13 @@ RULE = PostureRule(
     absent_after_sec=10,
     classify=ClassifyRule(
         bad_prob_threshold=0.5,
-        face_scale_ratio_max=1.10,
-        neck_ratio_min=0.90,
-        head_pitch_delta_deg_max=12,
+        head_top_ratio_max=1.15,
+        head_pitch_delta_deg_max=20,
     ),
 )
 
-GOOD_F = {"face_scale_ratio": 1.0, "neck_ratio": 1.0, "head_pitch_delta_deg": 2.0}
-BAD_F = {"face_scale_ratio": 1.15, "neck_ratio": 0.85, "head_pitch_delta_deg": 14.0}
+GOOD_F = {"face_scale_ratio": 1.0, "head_top_ratio": 1.0, "head_pitch_delta_deg": 2.0}
+BAD_F = {"face_scale_ratio": 1.05, "head_top_ratio": 1.30, "head_pitch_delta_deg": 14.0}
 
 
 def s(sec: float, kind: str = "good", **kw) -> PostureSampleIn:
@@ -67,8 +66,33 @@ def test_rule_on_features_when_no_classifier_output():
     assert is_bad_sample(s(0, "good"), RULE.classify) is False
     assert is_bad_sample(s(0, "bad"), RULE.classify) is True
     # 지표 하나만 넘어도 나쁜 자세로 본다
-    only_pitch = GOOD_F | {"head_pitch_delta_deg": 13.0}
+    only_pitch = GOOD_F | {"head_pitch_delta_deg": 21.0}
     assert is_bad_sample(s(0, "good", features=only_pitch), RULE.classify) is True
+
+
+# M1 실험 (docs/specs/자세분석_프로세스.md "M1 결과", 이동규 노트북) 자세별 평균
+M1 = {
+    "closer": {"face_scale_ratio": 1.078, "head_top_ratio": 0.762, "head_pitch_delta_deg": 15.6, "neck_ratio": 0.795},
+    "neck_forward": {"face_scale_ratio": 1.020, "head_top_ratio": 1.272, "head_pitch_delta_deg": 10.8, "neck_ratio": 0.846},
+    "head_down": {"face_scale_ratio": 1.053, "head_top_ratio": 1.303, "head_pitch_delta_deg": 22.4, "neck_ratio": 0.666},
+    "slouch": {"face_scale_ratio": 1.257, "head_top_ratio": 1.523, "head_pitch_delta_deg": 28.5, "neck_ratio": 0.119},
+}
+
+
+def test_moving_closer_to_screen_is_not_bad_posture():
+    # 몸 전체가 다가가면 이마가 오히려 올라간다. 예전 규칙(neck_ratio, pitch 12°)은 이것을 나쁜 자세로 잡았다
+    assert is_bad_sample(s(0, "good", features=M1["closer"]), RULE.classify) is False
+
+
+def test_m1_bad_postures_are_caught_by_head_top():
+    for pose in ("neck_forward", "head_down", "slouch"):
+        assert is_bad_sample(s(0, "good", features=M1[pose]), RULE.classify) is True, pose
+
+
+def test_rule_works_without_shoulder_features():
+    # 맥북처럼 어깨가 화면 아래로 잘려도 얼굴 값만으로 판단한다
+    face_only = {"face_scale_ratio": 1.0, "head_top_ratio": 1.25, "head_pitch_delta_deg": 5.0}
+    assert is_bad_sample(s(0, "good", features=face_only), RULE.classify) is True
 
 
 def test_non_ok_sample_has_no_classification():
