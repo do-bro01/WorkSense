@@ -405,6 +405,10 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 
 발표 중에는 CO₂가 몇 분 만에 오르지 않는다. 실제 작업 세션을 기록해 두고 **배속 재생**으로 보여주고, 자세는 실시간으로 시연한다. 재생 모드는 실제 센서 모드와 명확히 구분해 표시한다.
 
+- **기록 내보내기:** `scripts/export_recording.py`가 DB의 센서·자세 기록을 JSONL로 꺼낸다 (`data/recordings/`, Git 제외).
+- **배속 재생:** `scripts/run.py --replay <파일> --speed 10`. 서버 시계를 `WORKSENSE_CLOCK_SPEED`배로 돌리고(`backend/app/clock.py`), 기록을 원래 간격의 1/배속으로 보낸다. 시계를 같이 돌려야 지속시간·쿨다운 기준이 실제와 같은 비율로 동작한다.
+- **구분:** 재생은 매번 새로 만드는 `data/replay.db`를 쓰고, `mode.replay_speed`로 대시보드에 "기록 재생 중"을 표시한다. 재생이 끝나도 서버와 대시보드는 계속 떠 있다.
+
 ---
 
 ## 13. 테스트

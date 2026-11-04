@@ -240,6 +240,7 @@ class ModeView(_Strict):
     paused: bool = False
     pause_reason: PauseReason | None = None
     camera_mode: CameraMode | None = None
+    replay_speed: float | None = Field(default=None, description="기록 재생 중이면 서버 시계 배속, 실제 모드면 null")
 
 
 class ContextOut(_Strict):

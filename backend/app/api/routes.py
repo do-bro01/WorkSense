@@ -60,6 +60,7 @@ def health(request: Request) -> dict:
     return {
         "status": "ok",
         "time": _now(request),
+        "clock_speed": request.app.state.clock_speed,
         "stored": {
             "sensor": db.count("sensor_readings"),
             "posture": db.count("posture_readings"),
@@ -181,6 +182,9 @@ def current_context(request: Request) -> ContextOut:
     elif sample and sample.status is PostureStatus.camera_unavailable:
         mode = ModeView(paused=True, pause_reason=PauseReason.camera_unavailable, camera_mode=sample.camera_mode)
 
+    speed = request.app.state.clock_speed
+    if speed != 1:
+        mode = mode.model_copy(update={"replay_speed": speed})
     return ContextOut(
         generated_at=now,
         environment=environment,

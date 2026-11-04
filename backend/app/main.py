@@ -5,13 +5,15 @@
 모듈을 import하는 것만으로 DB 파일이 생기지 않도록, 앱은 create_app()을 부를 때 만든다.
 """
 
+import os
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI
 
 from backend.app.api.routes import router
+from backend.app.clock import scaled_clock, utc_now
 from backend.app.config import (
     DEFAULT_CONTEXT_CONFIG,
     DEFAULT_ENVIRONMENT_CONFIG,
@@ -35,23 +37,25 @@ ENVIRONMENT_REPLAY = timedelta(minutes=30)
 POSTURE_REPLAY = timedelta(hours=12)
 
 
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def create_app(
     db_path: Path | str | None = None,
     environment_config: Path = DEFAULT_ENVIRONMENT_CONFIG,
     posture_config: Path = DEFAULT_POSTURE_CONFIG,
     session_config: Path = DEFAULT_SESSION_CONFIG,
     context_config: Path = DEFAULT_CONTEXT_CONFIG,
-    clock: Callable[[], datetime] = utc_now,
+    clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="WorkSense API",
         version="0.2.0",
         description="ESP32 센서와 자세 분석 결과를 받아 현재 작업 상황과 권고를 제공한다.",
     )
+    # 기록 재생 모드: WORKSENSE_CLOCK_SPEED=10이면 서버 시계가 10배 빠르게 간다 (scripts/replay.py와 함께 쓴다)
+    clock_speed = float(os.environ.get("WORKSENSE_CLOCK_SPEED", "1"))
+    if clock is None:
+        clock = scaled_clock(clock_speed) if clock_speed != 1 else utc_now
+    else:
+        clock_speed = 1.0
     db = Database(db_path if db_path is not None else db_path_from_env())
     now = clock()
     environment = EnvironmentMonitor(load_environment_rules(environment_config))
@@ -69,5 +73,6 @@ def create_app(
     app.state.session = session
     app.state.context = ContextService(load_context_config(context_config), db, environment, posture, session)
     app.state.clock = clock
+    app.state.clock_speed = clock_speed
     app.include_router(router)
     return app

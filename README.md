@@ -37,6 +37,7 @@ uv run python scripts/run.py --mock   # 서버 + 대시보드 + 가짜 센서·�
 uv run python scripts/run.py          # 서버 + 대시보드만
 ```
 
+- 기록 재생 (발표용): `uv run python scripts/run.py --replay data/recordings/파일.jsonl --speed 10`. 재생 전용 DB(`data/replay.db`)를 새로 만들고, 대시보드에 "기록 재생 중"이 표시된다. 기록은 `uv run python scripts/export_recording.py --last-minutes 120`으로 만든다.
 - 대시보드: http://localhost:5173
 - API 자동 문서: http://localhost:8000/docs
 - 데이터는 `data/worksense.db`(SQLite)에 저장된다. 지우면 처음 상태로 돌아간다. 위치는 `.env`의 `WORKSENSE_DB_PATH`로 바꿀 수 있다.
