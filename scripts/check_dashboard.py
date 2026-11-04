@@ -5,6 +5,7 @@
 설치된 Chrome을 쓰므로 Playwright 브라우저를 따로 내려받지 않아도 된다. Chrome이 없으면
 `uv run playwright install chromium` 후 --bundled로 실행한다.
 주요 칸이 보이는지와 브라우저 콘솔 오류가 없는지 확인하고, 문제가 있으면 종료 코드 1로 끝난다.
+--control을 주면 회의 모드 버튼을 눌러 일시정지 표시를 확인하고 다시 시작으로 되돌린다.
 """
 
 import argparse
@@ -23,6 +24,7 @@ def main() -> None:
     parser.add_argument("--width", type=int, default=1200)
     parser.add_argument("--bundled", action="store_true", help="설치된 Chrome 대신 Playwright 크로미움 사용")
     parser.add_argument("--expect", action="append", default=[], help="화면에 있어야 하는 글자 (여러 번 가능)")
+    parser.add_argument("--control", action="store_true", help="회의 모드 켜기·다시 시작 버튼도 확인")
     args = parser.parse_args()
 
     errors: list[str] = []
@@ -42,6 +44,23 @@ def main() -> None:
             args.screenshot.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(args.screenshot), full_page=True)
         badge = page.inner_text(".badges")
+
+        if args.control:
+            page.get_by_role("button", name="회의 모드").click()
+            try:
+                page.get_by_role("button", name="다시 시작").wait_for(timeout=5_000)
+                paused_badge = page.inner_text(".badges")
+                if "회의 중" not in paused_badge:
+                    missing.append("회의 중 배지")
+                if "일시정지 중이라 권고와 알림을 보류합니다" not in page.inner_text("body"):
+                    missing.append("권고 보류 문구")
+                print(f"[check] 회의 모드 켠 뒤: {paused_badge.replace(chr(10), ' / ')}")
+                if args.screenshot:
+                    page.screenshot(path=str(args.screenshot.with_stem(args.screenshot.stem + "_meeting")), full_page=True)
+                page.get_by_role("button", name="다시 시작").click()
+                page.get_by_role("button", name="회의 모드").wait_for(timeout=5_000)
+            except Exception as exc:  # Playwright 시간 초과 등
+                missing.append(f"회의 모드 버튼 동작 ({exc.__class__.__name__})")
         browser.close()
 
     print(f"[check] 상태 배지: {badge.replace(chr(10), ' / ')}")

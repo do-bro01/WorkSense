@@ -3,6 +3,7 @@
     uv run python scripts/mock_posture.py --interval 1
 
 바른 자세 구간과 나쁜 자세 구간을 번갈아 보내고, 가끔 자리를 비운 것처럼 no_person을 보낸다.
+대시보드에서 회의 모드·일시정지를 켜면 (GET /api/control) 실제 자세 분석 프로세스처럼 paused를 보낸다.
 """
 
 import argparse
@@ -37,6 +38,18 @@ def sample(bad: bool) -> dict:
     }
 
 
+CONTROL_CHECK_SEC = 3.0
+
+
+def read_control(client: httpx.Client) -> dict | None:
+    """서버의 일시정지 상태. 읽지 못하면 None (그동안은 평소처럼 보낸다)."""
+    try:
+        res = client.get("/api/control")
+        return res.json() if res.status_code == 200 else None
+    except httpx.HTTPError:
+        return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="가짜 자세 분석")
     parser.add_argument("--url", default=DEFAULT_URL, help="서버 주소")
@@ -49,14 +62,20 @@ def main() -> None:
 
     started = time.monotonic()
     sent = 0
+    control, checked = None, 0.0
     with httpx.Client(base_url=args.url, timeout=3.0) as client:
         while args.count == 0 or sent < args.count:
+            if time.monotonic() - checked >= CONTROL_CHECK_SEC:
+                control, checked = read_control(client), time.monotonic()
             bad = int((time.monotonic() - started) // args.phase) % 2 == 1
             payload = {
                 "captured_at": datetime.now(timezone.utc).isoformat(),
                 "camera_mode": args.mode,
             }
-            if random.random() < 0.03:
+            if control and control.get("paused"):
+                payload["status"] = "paused"
+                payload["pause_reason"] = control["pause_reason"]
+            elif random.random() < 0.03:
                 payload["status"] = "no_person"
             else:
                 payload["status"] = "ok"

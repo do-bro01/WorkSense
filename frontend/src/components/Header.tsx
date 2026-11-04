@@ -1,8 +1,9 @@
 import type { ContextOut } from '../types'
 import { PAUSE_LABELS } from '../format'
+import { ControlButtons } from './ControlButtons'
 
 // 위쪽 막대: 통합 상태를 한눈에 보여준다.
-export function Header({ context }: { context: ContextOut | null }) {
+export function Header({ context, onControlChange }: { context: ContextOut | null; onControlChange: () => void }) {
   let badge = { text: '연결 중', tone: 'muted' }
   if (context) {
     const { mode, recommendation, session } = context
@@ -28,6 +29,8 @@ export function Header({ context }: { context: ContextOut | null }) {
         )}
         {context?.mode.replay_speed && <span className="badge replay">기록 재생 ×{context.mode.replay_speed}</span>}
         <span className={`badge ${badge.tone}`}>{badge.text}</span>
+        {/* 기록 재생은 지난 기록을 보여주는 것이라 일시정지 버튼을 두지 않는다 */}
+        {context && !context.mode.replay_speed && <ControlButtons mode={context.mode} onChange={onControlChange} />}
       </span>
     </header>
   )

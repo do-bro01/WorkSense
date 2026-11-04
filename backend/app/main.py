@@ -12,6 +12,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from backend.app.analysis.control import Control
+
 from backend.app.api.routes import router
 from backend.app.clock import scaled_clock, utc_now
 from backend.app.config import (
@@ -21,12 +23,14 @@ from backend.app.config import (
     DEFAULT_SESSION_CONFIG,
     db_path_from_env,
     load_context_config,
+    load_control_auto_resume_min,
     load_environment_rules,
     load_posture_rule,
     load_sensor_stale_sec,
     load_session_rule,
 )
 from backend.app.database.db import Database
+from backend.app.notify import Sender, sender_from_env
 from backend.app.services.context import ContextService
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
@@ -45,7 +49,9 @@ def create_app(
     session_config: Path = DEFAULT_SESSION_CONFIG,
     context_config: Path = DEFAULT_CONTEXT_CONFIG,
     clock: Callable[[], datetime] | None = None,
+    notify: Sender | None = None,
 ) -> FastAPI:
+    """notify를 주지 않으면 WORKSENSE_NOTIFY 환경변수로 데스크톱 알림을 켠다 (기본 꺼짐)."""
     app = FastAPI(
         title="WorkSense API",
         version="0.2.0",
@@ -73,8 +79,17 @@ def create_app(
     app.state.posture = posture
     app.state.session = session
     app.state.sensor_stale_sec = load_sensor_stale_sec(environment_config)
+    # 일시정지는 메모리에만 둔다. 서버를 다시 켜면 풀린다
+    app.state.control = Control(load_control_auto_resume_min(context_config))
     app.state.context = ContextService(
-        load_context_config(context_config), db, environment, posture, session, app.state.sensor_stale_sec
+        load_context_config(context_config),
+        db,
+        environment,
+        posture,
+        session,
+        app.state.sensor_stale_sec,
+        control=app.state.control,
+        notify=notify if notify is not None else sender_from_env(),
     )
     app.state.clock = clock
     app.state.clock_speed = clock_speed

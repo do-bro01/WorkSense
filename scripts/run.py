@@ -67,6 +67,7 @@ def main() -> None:
     parser.add_argument("--replay", type=Path, help="기록 파일을 배속 재생 (별도 DB data/replay.db 사용)")
     parser.add_argument("--speed", type=float, default=10.0, help="--replay 배속 (기본 10)")
     parser.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
+    parser.add_argument("--no-notify", action="store_true", help="데스크톱 알림을 끔")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
     if args.mock and args.replay:
@@ -80,6 +81,11 @@ def main() -> None:
             Path(f"{replay_db}{suffix}").unlink(missing_ok=True)
         os.environ["WORKSENSE_DB_PATH"] = str(replay_db)
         os.environ["WORKSENSE_CLOCK_SPEED"] = str(args.speed)
+    # 데스크톱 알림: 기록 재생은 배속이라 알림이 몰려 오므로 끈다. .env의 WORKSENSE_NOTIFY가 있으면 그 값을 따른다
+    if args.replay or args.no_notify:
+        os.environ["WORKSENSE_NOTIFY"] = "0"
+    else:
+        os.environ.setdefault("WORKSENSE_NOTIFY", "1")
 
     node = shutil.which("node")
     if node is None:

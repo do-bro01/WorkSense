@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from backend.app.analysis.control import Control
 from backend.app.database.db import Database
 from backend.app.schemas import (
     CalibrationIn,
@@ -9,6 +10,8 @@ from backend.app.schemas import (
     ConnectionsView,
     ConnectionView,
     ContextOut,
+    ControlIn,
+    ControlOut,
     EnvironmentPoint,
     EnvironmentView,
     InterventionRecord,
@@ -50,6 +53,15 @@ def _session(request: Request) -> SessionMonitor:
 
 def _context(request: Request) -> ContextService:
     return request.app.state.context
+
+
+def _control(request: Request) -> Control:
+    return request.app.state.control
+
+
+def _control_out(request: Request) -> ControlOut:
+    s = _control(request).state(_now(request))
+    return ControlOut(paused=s.paused, pause_reason=s.reason, since=s.since, until=s.until)
 
 
 def _now(request: Request) -> datetime:
@@ -106,6 +118,21 @@ def latest_calibration(request: Request) -> CalibrationOut:
     if latest is None:
         raise HTTPException(status_code=404, detail="저장된 calibration이 없습니다")
     return latest
+
+
+@router.get("/control")
+def get_control(request: Request) -> ControlOut:
+    """회의 모드·사용자 일시정지 상태. 자세 분석 프로세스가 몇 초마다 읽는다."""
+    return _control_out(request)
+
+
+@router.post("/control")
+def set_control(body: ControlIn, request: Request) -> ControlOut:
+    """대시보드 버튼으로 일시정지를 켜고 끈다."""
+    now = _now(request)
+    _control(request).set(now, body.paused, body.pause_reason.value if body.pause_reason else None)
+    _context(request).evaluate(now)  # 다시 시작하면 바로 판단한다
+    return _control_out(request)
 
 
 @router.get("/environment/history")
@@ -185,7 +212,16 @@ def current_context(request: Request) -> ContextOut:
         features=sample.features if sample else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
-    if sample and sample.status is PostureStatus.paused:
+    control = _control(request).state(now)
+    if control.paused:
+        mode = ModeView(
+            paused=True,
+            pause_reason=PauseReason(control.reason),
+            camera_mode=mode.camera_mode,
+            controlled=True,
+            paused_until=control.until,
+        )
+    elif sample and sample.status is PostureStatus.paused:
         mode = ModeView(paused=True, pause_reason=sample.pause_reason, camera_mode=sample.camera_mode)
     elif sample and sample.status is PostureStatus.camera_unavailable:
         mode = ModeView(paused=True, pause_reason=PauseReason.camera_unavailable, camera_mode=sample.camera_mode)

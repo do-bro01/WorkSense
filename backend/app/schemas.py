@@ -240,6 +240,8 @@ class ModeView(_Strict):
     paused: bool = False
     pause_reason: PauseReason | None = None
     camera_mode: CameraMode | None = None
+    controlled: bool = Field(default=False, description="대시보드·/api/control로 켠 일시정지면 true (다시 시작 버튼을 보인다)")
+    paused_until: AwareDatetime | None = Field(default=None, description="회의 모드·일시정지가 자동으로 풀리는 시각")
     replay_speed: float | None = Field(default=None, description="기록 재생 중이면 서버 시계 배속, 실제 모드면 null")
 
 
@@ -328,3 +330,33 @@ class InterventionSummary(_Strict):
     since: AwareDatetime | None = None
     overall: OutcomeCounts
     by_action: dict[str, OutcomeCounts] = {}
+
+
+# ---------- 대시보드·자세 분석 ↔ 서버: /api/control ----------
+
+
+class ControlReason(str, Enum):
+    """대시보드에서 켤 수 있는 일시정지 이유. 화면 잠금·카메라 사용 불가는 자세 분석 프로세스가 알린다."""
+
+    meeting = "meeting"
+    user = "user"
+
+
+class ControlIn(_Strict):
+    paused: bool
+    pause_reason: ControlReason | None = None
+
+    @model_validator(mode="after")
+    def _reason_matches_paused(self) -> Self:
+        if self.paused and self.pause_reason is None:
+            raise ValueError("paused가 true면 pause_reason이 필요하다")
+        if not self.paused and self.pause_reason is not None:
+            raise ValueError("paused가 false면 pause_reason을 보내지 않는다")
+        return self
+
+
+class ControlOut(_Strict):
+    paused: bool = False
+    pause_reason: ControlReason | None = None
+    since: AwareDatetime | None = None
+    until: AwareDatetime | None = Field(default=None, description="자동으로 풀리는 시각")

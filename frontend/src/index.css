@@ -38,7 +38,24 @@ main {
 }
 
 .brand { font-weight: 800; font-size: 18px; letter-spacing: 0.3px; }
-.badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* 회의 모드·일시정지 버튼 (위쪽 막대 안) */
+.ctl { display: flex; gap: 6px; }
+.ctl button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.ctl button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.ctl button:disabled { opacity: 0.5; cursor: default; }
+.ctl button.resume { background: #fff; color: var(--navy); border-color: #fff; }
 
 .badge {
   font-size: 13px;
