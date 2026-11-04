@@ -1,0 +1,58 @@
+"""대시보드를 브라우저로 열어 확인한다 (webapp-testing 스킬 방식, Playwright).
+
+    uv run python scripts/check_dashboard.py --screenshot data/dashboard.png
+
+설치된 Chrome을 쓰므로 Playwright 브라우저를 따로 내려받지 않아도 된다. Chrome이 없으면
+`uv run playwright install chromium` 후 --bundled로 실행한다.
+주요 칸이 보이는지와 브라우저 콘솔 오류가 없는지 확인하고, 문제가 있으면 종료 코드 1로 끝난다.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+EXPECTED = ["WorkSense", "환경", "자세", "작업 시간", "추세", "세션 요약"]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="대시보드 확인")
+    parser.add_argument("--url", default="http://localhost:5173")
+    parser.add_argument("--screenshot", type=Path, help="화면을 저장할 경로")
+    parser.add_argument("--width", type=int, default=1200)
+    parser.add_argument("--bundled", action="store_true", help="설치된 Chrome 대신 Playwright 크로미움 사용")
+    parser.add_argument("--expect", action="append", default=[], help="화면에 있어야 하는 글자 (여러 번 가능)")
+    args = parser.parse_args()
+
+    errors: list[str] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, channel=None if args.bundled else "chrome")
+        page = browser.new_page(viewport={"width": args.width, "height": 900})
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(args.url)
+        page.wait_for_load_state("networkidle")
+        page.wait_for_selector(".card", timeout=10_000)
+        page.wait_for_timeout(2500)  # 2초 주기 조회가 한 번 더 반영되도록
+
+        text = page.inner_text("body")
+        missing = [t for t in EXPECTED + args.expect if t not in text]
+        if args.screenshot:
+            args.screenshot.parent.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(args.screenshot), full_page=True)
+        badge = page.inner_text(".badges")
+        browser.close()
+
+    print(f"[check] 상태 배지: {badge.replace(chr(10), ' / ')}")
+    if missing:
+        print(f"[check] 화면에 없는 글자: {missing}")
+    if errors:
+        print(f"[check] 브라우저 콘솔 오류 {len(errors)}건: {errors[:5]}")
+    if missing or errors:
+        sys.exit(1)
+    print("[check] 통과")
+
+
+if __name__ == "__main__":
+    main()

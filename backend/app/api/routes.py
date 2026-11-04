@@ -6,6 +6,8 @@ from backend.app.database.db import Database
 from backend.app.schemas import (
     CalibrationIn,
     CalibrationOut,
+    ConnectionsView,
+    ConnectionView,
     ContextOut,
     EnvironmentPoint,
     EnvironmentView,
@@ -156,16 +158,22 @@ def current_context(request: Request) -> ContextOut:
 
     latest = db.latest_sensor()
     received_at, sensor = latest if latest else (None, None)
+    # 센서가 끊겼으면 마지막 값은 참고로 보여주되 상태는 비운다
+    sensor_ok = _context(request).sensor_fresh(now)
+
+    def env_state(metric: str) -> str | None:
+        return env.state(metric) if sensor_ok else None
+
     environment = EnvironmentView(
         updated_at=received_at,
         co2_ppm=sensor.co2_ppm if sensor else None,
-        co2_state=env.state("co2_ppm"),
+        co2_state=env_state("co2_ppm"),
         temperature_c=sensor.temperature_c if sensor else None,
-        temperature_state=env.state("temperature_c"),
+        temperature_state=env_state("temperature_c"),
         humidity_pct=sensor.humidity_pct if sensor else None,
-        humidity_state=env.state("humidity_pct"),
+        humidity_state=env_state("humidity_pct"),
         illuminance_lux=sensor.illuminance_lux if sensor else None,
-        light_state=env.state("illuminance_lux"),
+        light_state=env_state("illuminance_lux"),
     )
 
     sample = db.latest_posture()
@@ -181,6 +189,12 @@ def current_context(request: Request) -> ContextOut:
         mode = ModeView(paused=True, pause_reason=sample.pause_reason, camera_mode=sample.camera_mode)
     elif sample and sample.status is PostureStatus.camera_unavailable:
         mode = ModeView(paused=True, pause_reason=PauseReason.camera_unavailable, camera_mode=sample.camera_mode)
+
+    camera_ok = sample is not None and not pm.is_stale(now) and sample.status is not PostureStatus.camera_unavailable
+    connections = ConnectionsView(
+        sensor=ConnectionView(connected=sensor_ok, last_seen=received_at),
+        camera=ConnectionView(connected=camera_ok, last_seen=sample.captured_at if sample else None),
+    )
 
     speed = request.app.state.clock_speed
     if speed != 1:
@@ -203,4 +217,5 @@ def current_context(request: Request) -> ContextOut:
             **stats,
         ),
         mode=mode,
+        connections=connections,
     )

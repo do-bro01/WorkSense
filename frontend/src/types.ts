@@ -68,6 +68,11 @@ export interface ModeView {
   replay_speed: number | null
 }
 
+export interface ConnectionView {
+  connected: boolean
+  last_seen: string | null
+}
+
 export interface ContextOut {
   generated_at: string
   environment: EnvironmentView
@@ -77,4 +82,38 @@ export interface ContextOut {
   issues: Issue[]
   recommendation: Recommendation | null
   mode: ModeView
+  connections: { sensor: ConnectionView; camera: ConnectionView }
+}
+
+// GET /api/environment/history
+export interface EnvironmentPoint {
+  received_at: string
+  co2_ppm: number | null
+  temperature_c: number | null
+  humidity_pct: number | null
+  illuminance_lux: number | null
+}
+
+// GET /api/posture/history (docs/데이터형식.md 2번 형식)
+export interface PostureSample {
+  captured_at: string
+  status: 'ok' | 'no_person' | 'paused' | 'camera_unavailable'
+  camera_mode: 'continuous' | 'interval'
+  features?: PostureFeatures | null
+  bad_prob?: number | null
+  label?: 'good' | 'bad' | null
+}
+
+export interface OutcomeCounts {
+  total: number
+  followed: number
+  ignored: number
+  pending: number
+}
+
+// GET /api/interventions/summary
+export interface InterventionSummary {
+  since: string | null
+  overall: OutcomeCounts
+  by_action: Record<string, OutcomeCounts>
 }

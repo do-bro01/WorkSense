@@ -243,6 +243,16 @@ class ModeView(_Strict):
     replay_speed: float | None = Field(default=None, description="기록 재생 중이면 서버 시계 배속, 실제 모드면 null")
 
 
+class ConnectionView(_Strict):
+    connected: bool = False
+    last_seen: AwareDatetime | None = Field(default=None, description="마지막으로 데이터를 받은 시각")
+
+
+class ConnectionsView(_Strict):
+    sensor: ConnectionView = ConnectionView()
+    camera: ConnectionView = ConnectionView()
+
+
 class ContextOut(_Strict):
     generated_at: AwareDatetime
     environment: EnvironmentView
@@ -252,6 +262,7 @@ class ContextOut(_Strict):
     issues: list[Issue] = []
     recommendation: Recommendation | None = None
     mode: ModeView = ModeView()
+    connections: ConnectionsView = ConnectionsView()
 
 
 # ---------- 서버 → 대시보드: GET /api/environment/history ----------

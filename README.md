@@ -50,3 +50,11 @@ uv run python scripts/run.py          # 서버 + 대시보드만
 uv run pytest                 # 서버, 데이터 형식
 cd frontend && npm run build  # 대시보드 타입 검사와 빌드
 ```
+
+대시보드 화면 확인 (서버와 대시보드를 켠 상태에서, 설치된 Chrome 사용):
+
+```bash
+uv run python scripts/check_dashboard.py --screenshot data/dashboard.png
+```
+
+주요 칸이 보이는지와 브라우저 콘솔 오류가 없는지 확인한다. Chrome이 없으면 `uv run playwright install chromium` 후 `--bundled`를 붙인다.

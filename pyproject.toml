@@ -13,6 +13,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "playwright>=1.64.1",
     "pytest>=8.3",
 ]
 # 자세 분석 프로세스 전용. 필요할 때 `uv sync --group posture`로 설치한다.

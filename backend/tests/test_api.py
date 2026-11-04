@@ -333,3 +333,55 @@ def test_restart_keeps_cooldown_and_pending_interventions(db_path, clock):
     assert len(log) == 1, "쿨다운이 복원돼 같은 권고를 다시 내지 않는다"
     away(second, clock, 180)
     assert second.get("/api/interventions").json()[0]["outcome"] == "followed", "판단 중이던 권고도 이어서 판단한다"
+
+
+# ---------- 연결 상태 ----------
+
+
+def test_connections_start_disconnected(client):
+    c = client.get("/api/context/current").json()["connections"]
+    assert c["sensor"] == {"connected": False, "last_seen": None}
+    assert c["camera"] == {"connected": False, "last_seen": None}
+
+
+def test_sensor_connection_goes_stale_after_60_seconds(client, clock):
+    client.post("/api/sensors", json=sensor())
+    assert client.get("/api/context/current").json()["connections"]["sensor"]["connected"] is True
+    clock.advance(61)
+    c = client.get("/api/context/current").json()["connections"]["sensor"]
+    assert c["connected"] is False
+    assert c["last_seen"] is not None, "끊겨도 마지막 수신 시각은 보여준다"
+
+
+def test_camera_connection_follows_posture_samples(client, clock):
+    post_posture(client, clock, GOOD_F)
+    assert client.get("/api/context/current").json()["connections"]["camera"]["connected"] is True
+    clock.advance(5)
+    payload = {"captured_at": clock().isoformat(), "status": "camera_unavailable", "camera_mode": "interval"}
+    client.post("/api/posture", json=payload)
+    assert client.get("/api/context/current").json()["connections"]["camera"]["connected"] is False
+    clock.advance(5)
+    post_posture(client, clock, GOOD_F)
+    clock.advance(91)
+    assert client.get("/api/context/current").json()["connections"]["camera"]["connected"] is False
+
+
+def test_stale_sensor_data_is_not_used_for_states_or_recommendations(client, clock):
+    client.post("/api/sensors", json=sensor(co2=700))
+    post_posture(client, clock, GOOD_F)
+    for _ in range(60):  # CO2 높음 + 자세 나쁨 5분
+        clock.advance(5)
+        client.post("/api/sensors", json=sensor(co2=1700))
+        post_posture(client, clock, BAD_F)
+    assert client.get("/api/context/current").json()["environment"]["co2_state"] == "ventilate"
+
+    for _ in range(80):  # 센서가 끊긴 채 자세 데이터만 400초
+        clock.advance(5)
+        post_posture(client, clock, BAD_F)
+    body = client.get("/api/context/current").json()
+    assert body["connections"]["sensor"]["connected"] is False
+    assert body["environment"]["co2_state"] is None, "오래된 값으로 상태를 보여주지 않는다"
+    assert body["environment"]["co2_ppm"] == 1700, "마지막 값은 참고로 남긴다"
+    assert all(i["type"] not in ("co2", "temperature", "humidity", "light") for i in body["issues"])
+    rec = body["recommendation"]
+    assert rec is None or rec["action"] not in ("take_break_and_ventilate", "ventilate")
