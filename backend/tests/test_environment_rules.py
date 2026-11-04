@@ -122,6 +122,14 @@ def test_none_value_is_ignored():
     assert tr.value == 700
 
 
+def test_last_value_at_skips_missing_values():
+    tr = MetricTracker(CO2)
+    assert tr.last_value_at is None
+    tr.update(T0, 700)
+    tr.update(T0 + timedelta(seconds=10), None)
+    assert tr.last_value_at == T0
+
+
 def test_two_sided_bands_for_temperature():
     temp = MetricRule(
         bands=[Band("low", None), Band("ok", 18), Band("high", 27)],

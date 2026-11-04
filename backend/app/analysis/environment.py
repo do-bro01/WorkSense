@@ -61,7 +61,7 @@ class MetricTracker:
     value: float | None = None  # 평활화한 값
     state: str | None = None
     since: datetime | None = None  # 현재 상태가 된 시각
-    _last_time: datetime | None = field(default=None, repr=False)
+    last_value_at: datetime | None = None  # 마지막으로 값(null 아님)이 들어온 시각
     _candidate: int | None = field(default=None, repr=False)
     _candidate_since: datetime | None = field(default=None, repr=False)
 
@@ -73,9 +73,9 @@ class MetricTracker:
     def update(self, at: datetime, raw: float | None) -> None:
         if raw is None:
             return  # 센서 예열 중이거나 읽기 실패
-        dt = (at - self._last_time).total_seconds() if self._last_time else 0.0
+        dt = (at - self.last_value_at).total_seconds() if self.last_value_at else 0.0
         self.value = ema_step(self.value, raw, dt, self.rule.ema_tau_sec)
-        self._last_time = at
+        self.last_value_at = at
 
         current = self._index()
         level = level_with_hysteresis(self.rule, self.value, current)

@@ -385,3 +385,28 @@ def test_stale_sensor_data_is_not_used_for_states_or_recommendations(client, clo
     assert all(i["type"] not in ("co2", "temperature", "humidity", "light") for i in body["issues"])
     rec = body["recommendation"]
     assert rec is None or rec["action"] not in ("take_break_and_ventilate", "ventilate")
+
+
+def test_metric_without_values_for_60s_loses_its_state(client, clock):
+    # 센서는 살아 있는데 CO2만 비어 오는 경우 (ESP32를 다시 켜서 예열 중, CO2 센서 읽기 실패)
+    post_posture(client, clock, GOOD_F)
+    for _ in range(12):
+        clock.advance(5)
+        client.post("/api/sensors", json=sensor(co2=1700))
+        post_posture(client, clock, GOOD_F)
+    assert client.get("/api/context/current").json()["environment"]["co2_state"] is not None
+
+    clock.advance(10)
+    client.post("/api/sensors", json=sensor(co2=None))  # 한 번 빠진 것은 상태를 유지한다
+    assert client.get("/api/context/current").json()["environment"]["co2_state"] is not None
+
+    for _ in range(7):  # CO2만 70초 동안 비어 온다
+        clock.advance(10)
+        client.post("/api/sensors", json=sensor(co2=None))
+        post_posture(client, clock, GOOD_F)
+    body = client.get("/api/context/current").json()
+    assert body["connections"]["sensor"]["connected"] is True
+    assert body["environment"]["co2_state"] is None, "오래된 CO2 상태를 보여주지 않는다"
+    assert body["environment"]["temperature_state"] == "ok", "값이 오는 지표는 그대로"
+    assert all(i["type"] != "co2" for i in body["issues"])
+

@@ -13,6 +13,7 @@ export const STATE_LABELS: Record<string, string> = {
   warning: 'WARNING',
   bad: 'BAD',
   unknown: '확인 중',
+  measuring: '측정 중',
 }
 
 export const ISSUE_LABELS: Record<string, string> = {
