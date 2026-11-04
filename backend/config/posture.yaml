@@ -14,8 +14,9 @@ classification:
   # 분류기 결과(label)가 없을 때 bad_prob를 이 값 이상이면 나쁜 자세로 본다
   bad_prob_threshold: 0.5
   # 분류기 결과가 아예 없을 때 쓰는 특징값 규칙. 평가에서 분류기와 비교하는 기준 방식이기도 하다.
-  # 지표 하나라도 넘으면 나쁜 자세로 본다.
+  # 지표 하나라도 넘으면 나쁜 자세로 본다. 얼굴 값만 써서 어깨가 화면에 안 나와도 판단한다.
+  # M1 실험(이동규, 1명): 바른 자세 head_top 흔들림 약 3%, 목 빼기 1.27 / 고개 숙이기 1.30 / 구부정 1.52,
+  # 화면에 다가가기 0.76 (pitch는 +15.6°라 예전 기준 12°에서는 나쁜 자세로 잡혔다)
   rule:
-    face_scale_ratio_max: 1.10
-    neck_ratio_min: 0.90
-    head_pitch_delta_deg_max: 12
+    head_top_ratio_max: 1.15
+    head_pitch_delta_deg_max: 20

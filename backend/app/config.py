@@ -52,8 +52,7 @@ def load_posture_rule(path: Path = DEFAULT_POSTURE_CONFIG) -> tuple[PostureRule,
         absent_after_sec=float(state["absent_after_sec"]),
         classify=ClassifyRule(
             bad_prob_threshold=float(cls["bad_prob_threshold"]),
-            face_scale_ratio_max=float(cls["rule"]["face_scale_ratio_max"]),
-            neck_ratio_min=float(cls["rule"]["neck_ratio_min"]),
+            head_top_ratio_max=float(cls["rule"]["head_top_ratio_max"]),
             head_pitch_delta_deg_max=float(cls["rule"]["head_pitch_delta_deg_max"]),
         ),
     )

@@ -7,7 +7,7 @@ from backend.app.schemas import PostureSampleIn
 
 FEATURES = {
     "face_scale_ratio": 1.1,
-    "neck_ratio": 0.9,
+    "head_top_ratio": 1.2,
     "head_pitch_delta_deg": 10.0,
 }
 
@@ -60,3 +60,16 @@ def test_shoulder_tilt_is_optional():
     PostureSampleIn.model_validate(
         sample(status="ok", features=FEATURES | {"shoulder_tilt_delta_deg": -2.5})
     )
+
+
+def test_head_top_ratio_is_required():
+    no_head_top = {k: v for k, v in FEATURES.items() if k != "head_top_ratio"}
+    with pytest.raises(ValidationError):
+        PostureSampleIn.model_validate(sample(status="ok", features=no_head_top))
+
+
+def test_shoulder_based_features_are_optional():
+    # 어깨가 화면에 안 보이면 neck_ratio와 어깨 값은 빼고 보낸다
+    PostureSampleIn.model_validate(sample(status="ok", features=FEATURES))
+    PostureSampleIn.model_validate(sample(status="ok", features=FEATURES | {"neck_ratio": 0.85, "shoulder_height_ratio": 1.02}))
+

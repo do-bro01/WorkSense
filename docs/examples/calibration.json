@@ -3,10 +3,11 @@
   "duration_sec": 30,
   "sample_count": 45,
   "baseline": {
-    "face_scale": 0.412,
-    "neck": 0.588,
+    "face_scale": 0.21,
+    "head_top": 0.22,
     "head_pitch_deg": 4.2,
-    "shoulder_height": 0.71,
+    "neck": 0.588,
+    "shoulder_height": 0.93,
     "shoulder_tilt_deg": -1.2
   }
 }

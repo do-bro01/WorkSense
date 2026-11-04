@@ -16,7 +16,8 @@
     "state": "bad",
     "bad_minutes": 18,
     "features": {
-      "face_scale_ratio": 1.15,
+      "face_scale_ratio": 1.07,
+      "head_top_ratio": 1.31,
       "neck_ratio": 0.82,
       "head_pitch_delta_deg": 15.0,
       "shoulder_height_ratio": 0.95,

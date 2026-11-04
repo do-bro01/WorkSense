@@ -47,7 +47,7 @@ def test_posture_config_rejects_warning_after_bad(tmp_path):
     path = tmp_path / "posture.yaml"
     path.write_text(
         "state: {warning_after_sec: 200, bad_after_sec: 100, recover_sec: 10, max_gap_sec: 90, absent_after_sec: 10, stale_sec: 90}\n"
-        "classification: {bad_prob_threshold: 0.5, rule: {face_scale_ratio_max: 1.1, neck_ratio_min: 0.9, head_pitch_delta_deg_max: 12}}\n"
+        "classification: {bad_prob_threshold: 0.5, rule: {head_top_ratio_max: 1.15, head_pitch_delta_deg_max: 20}}\n"
     )
     with pytest.raises(ValueError):
         load_posture_rule(path)

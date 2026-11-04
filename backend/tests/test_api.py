@@ -85,7 +85,7 @@ def test_posture_sample_is_stored_and_shown(client, clock):
     payload = load_example("posture_ok.json") | {"captured_at": clock().isoformat()}
     assert client.post("/api/posture", json=payload).status_code == 202
     body = client.get("/api/context/current").json()
-    assert body["posture"]["features"]["face_scale_ratio"] == 1.12
+    assert body["posture"]["features"]["head_top_ratio"] == 1.28
     assert body["mode"]["camera_mode"] == "continuous"
     history = client.get("/api/posture/history", params={"minutes": 5}).json()
     assert len(history) == 1
@@ -105,7 +105,7 @@ def test_calibration_round_trip(client):
     res = client.get("/api/calibration/latest")
     assert res.status_code == 200
     assert res.json()["id"] == 1
-    assert res.json()["baseline"]["face_scale"] == 0.412
+    assert res.json()["baseline"]["head_top"] == 0.22
 
 
 def test_posture_response_tells_latest_calibration_id(client):
@@ -127,8 +127,8 @@ def test_paused_sample_fills_pause_reason(client):
 
 # ---------- 자세 상태 ----------
 
-GOOD_F = {"face_scale_ratio": 1.0, "neck_ratio": 1.0, "head_pitch_delta_deg": 2.0}
-BAD_F = {"face_scale_ratio": 1.15, "neck_ratio": 0.85, "head_pitch_delta_deg": 14.0}
+GOOD_F = {"face_scale_ratio": 1.0, "head_top_ratio": 1.0, "head_pitch_delta_deg": 2.0}
+BAD_F = {"face_scale_ratio": 1.05, "head_top_ratio": 1.30, "head_pitch_delta_deg": 14.0}
 
 
 def post_posture(client, clock, features):

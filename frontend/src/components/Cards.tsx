@@ -40,6 +40,12 @@ export function EnvironmentCard({ context }: { context: ContextOut }) {
   )
 }
 
+/** 기준 대비 비율 → "+28 %" / "-24 %" */
+function signedPercent(ratio: number): string {
+  const d = Math.round((ratio - 1) * 100)
+  return `${d > 0 ? '+' : ''}${d} %`
+}
+
 export function PostureCard({ context }: { context: ContextOut }) {
   const p = context.posture
   const f = p.features
@@ -48,8 +54,10 @@ export function PostureCard({ context }: { context: ContextOut }) {
       <h2>자세</h2>
       <Disconnected conn={context.connections.camera} what="카메라" />
       <p className={`state ${toneOf(p.state)}`}>● {label(p.state)}</p>
-      <Row k="화면 접근도" v={f ? `${Math.round(f.face_scale_ratio * 100)} %` : '-'} />
+      {/* 판정의 주 기준. 목을 빼거나 숙이면 머리가 화면에서 내려간다 */}
+      <Row k="머리 내려감 (기준 대비)" v={f ? signedPercent(f.head_top_ratio) : '-'} />
       <Row k="고개 숙임 (기준 대비)" v={f ? `${num(f.head_pitch_delta_deg, 1)}°` : '-'} />
+      <Row k="화면 접근도" v={f ? `${Math.round(f.face_scale_ratio * 100)} %` : '-'} />
       <Row k="나쁜 자세 누적" v={minutesText(p.bad_minutes)} />
     </section>
   )
