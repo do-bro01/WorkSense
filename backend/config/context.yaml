@@ -103,3 +103,11 @@ rules:
     cooldown_min: 60
     require:
       - {type: humidity, state: low}
+
+# 개입 로그: 권고마다 사용자가 따랐는지 자동으로 판단한다 (PROJECT_GUIDE.md 8장)
+interventions:
+  window_min: 10              # 권고 후 이 시간 안에 변화가 있으면 '따름', 없으면 '무시'
+  co2_drop_ppm: 100           # 환기 권고: CO2가 이만큼 떨어지면 따른 것으로 본다
+  ignore_streak: 2            # 같은 권고를 연속 이만큼 무시하면 쿨다운을 늘린다
+  cooldown_multiplier: 2      # 늘릴 때 곱하는 값
+  max_multiplier: 4           # 최대 배율. 한 번 따르면 원래대로 돌아간다

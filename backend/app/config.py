@@ -78,7 +78,7 @@ DEFAULT_CONTEXT_CONFIG = ROOT / "backend" / "config" / "context.yaml"
 
 
 def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
-    from backend.app.analysis.context import ContextConfig, IssueConfig, Requirement, Rule
+    from backend.app.analysis.context import ContextConfig, InterventionConfig, IssueConfig, Requirement, Rule
     from backend.app.schemas import IssueType, Severity, Trend
 
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
@@ -119,4 +119,11 @@ def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
         ),
         global_cooldown_min=float(raw["notify"]["global_cooldown_min"]),
         rules=tuple(rules),
+        interventions=InterventionConfig(
+            window_min=float(raw["interventions"]["window_min"]),
+            co2_drop_ppm=float(raw["interventions"]["co2_drop_ppm"]),
+            ignore_streak=int(raw["interventions"]["ignore_streak"]),
+            cooldown_multiplier=float(raw["interventions"]["cooldown_multiplier"]),
+            max_multiplier=float(raw["interventions"]["max_multiplier"]),
+        ),
     )

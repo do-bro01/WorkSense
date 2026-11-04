@@ -281,3 +281,55 @@ def test_no_recommendation_while_paused(client, clock):
     assert body["mode"]["paused"] is True
     assert body["recommendation"] is None
     assert any(i["type"] == "co2" for i in body["issues"]), "문제 목록은 보여주되 권고는 보류한다"
+
+
+# ---------- 개입 로그 ----------
+
+
+def make_figure2(client, clock):
+    """자세 악화 + CO2 상승으로 '일어나서 환기하기' 권고가 나올 때까지 진행한다."""
+    client.post("/api/sensors", json=sensor(co2=700))
+    post_posture(client, clock, GOOD_F)
+    for _ in range(60):
+        clock.advance(5)
+        client.post("/api/sensors", json=sensor(co2=1700))
+        post_posture(client, clock, BAD_F)
+    log = client.get("/api/interventions").json()
+    assert len(log) == 1 and log[0]["action"] == "take_break_and_ventilate"
+    assert log[0]["outcome"] == "pending"
+    return log[0]
+
+
+def test_taking_a_break_marks_intervention_followed(client, clock):
+    make_figure2(client, clock)
+    away(client, clock, 180)  # 3분 자리 비움 → 휴식
+    log = client.get("/api/interventions").json()
+    assert log[0]["outcome"] == "followed"
+
+
+def test_staying_put_marks_intervention_ignored_and_is_summarized(client, clock):
+    make_figure2(client, clock)
+    for _ in range(132):  # 11분 그대로
+        clock.advance(5)
+        client.post("/api/sensors", json=sensor(co2=1700))
+        post_posture(client, clock, BAD_F)
+    log = client.get("/api/interventions").json()
+    assert log[-1]["outcome"] == "ignored"  # 가장 오래된 첫 권고
+    summary = client.get("/api/interventions/summary").json()
+    assert summary["overall"]["ignored"] >= 1
+    assert summary["by_action"]["take_break_and_ventilate"]["total"] == summary["overall"]["total"]
+
+
+def test_restart_keeps_cooldown_and_pending_interventions(db_path, clock):
+    first = TestClient(create_app(db_path=db_path, clock=clock))
+    make_figure2(first, clock)
+    clock.advance(5)
+    second = TestClient(create_app(db_path=db_path, clock=clock))
+    for _ in range(12):  # 재시작 후 1분 동안 같은 상황이 이어져도
+        clock.advance(5)
+        second.post("/api/sensors", json=sensor(co2=1700))
+        post_posture(second, clock, BAD_F)
+    log = second.get("/api/interventions").json()
+    assert len(log) == 1, "쿨다운이 복원돼 같은 권고를 다시 내지 않는다"
+    away(second, clock, 180)
+    assert second.get("/api/interventions").json()[0]["outcome"] == "followed", "판단 중이던 권고도 이어서 판단한다"

@@ -4,18 +4,24 @@
 연결 하나를 공유하고 잠금으로 한 번에 하나씩만 쓴다.
 """
 
+import json
 import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+from backend.app.analysis.intervention import Baseline, PendingIntervention
 from backend.app.analysis.session import FinishedSession
 from backend.app.schemas import (
     CalibrationBaseline,
     CalibrationIn,
     CalibrationOut,
+    InterventionRecord,
+    InterventionSummary,
+    OutcomeCounts,
     PostureFeatures,
     PostureSampleIn,
+    Recommendation,
     SensorReadingIn,
     SessionRecord,
 )
@@ -77,6 +83,20 @@ CREATE TABLE IF NOT EXISTS work_sessions (
     max_co2_ppm INTEGER,
     avg_temperature_c REAL
 );
+
+CREATE TABLE IF NOT EXISTS interventions (
+    id INTEGER PRIMARY KEY,
+    issued_at TEXT NOT NULL,
+    action TEXT NOT NULL,
+    rule_id TEXT NOT NULL,
+    message TEXT NOT NULL,
+    reasons TEXT NOT NULL,
+    baseline_break_count INTEGER NOT NULL,
+    baseline_co2_ppm INTEGER,
+    outcome TEXT NOT NULL,
+    outcome_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_interventions_issued_at ON interventions (issued_at);
 """
 
 FEATURE_COLUMNS = (
@@ -124,7 +144,7 @@ class Database:
             return cur.lastrowid
 
     def count(self, table: str) -> int:
-        if table not in ("sensor_readings", "posture_readings", "calibrations", "work_sessions"):
+        if table not in ("sensor_readings", "posture_readings", "calibrations", "work_sessions", "interventions"):
             raise ValueError(table)
         return self._query(f"SELECT COUNT(*) FROM {table}")[0][0]
 
@@ -306,3 +326,80 @@ class Database:
             )
             for r in rows
         ]
+
+    # ---------- 개입 로그 ----------
+
+    def insert_intervention(self, rec: Recommendation, rule_id: str, baseline: Baseline) -> int:
+        return self._write(
+            "INSERT INTO interventions (issued_at, action, rule_id, message, reasons, baseline_break_count,"
+            " baseline_co2_ppm, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
+            (
+                _iso(rec.issued_at),
+                rec.action,
+                rule_id,
+                rec.message,
+                json.dumps(rec.reasons, ensure_ascii=False),
+                baseline.break_count,
+                baseline.co2_ppm,
+            ),
+        )
+
+    def set_intervention_outcome(self, intervention_id: int, outcome: str, at: datetime) -> None:
+        self._write(
+            "UPDATE interventions SET outcome = ?, outcome_at = ? WHERE id = ? AND outcome = 'pending'",
+            (outcome, _iso(at), intervention_id),
+        )
+
+    def pending_interventions(self) -> list[PendingIntervention]:
+        rows = self._query("SELECT * FROM interventions WHERE outcome = 'pending' ORDER BY issued_at, id")
+        return [
+            PendingIntervention(
+                id=r["id"],
+                action=r["action"],
+                issued_at=_dt(r["issued_at"]),
+                baseline=Baseline(break_count=r["baseline_break_count"], co2_ppm=r["baseline_co2_ppm"]),
+            )
+            for r in rows
+        ]
+
+    def last_issued(self) -> tuple[dict[str, datetime], datetime | None]:
+        """권고별 마지막 시각과 전체 마지막 시각. 서버 재시작 시 쿨다운 복원에 쓴다."""
+        rows = self._query("SELECT action, MAX(issued_at) AS last FROM interventions GROUP BY action")
+        by_action = {r["action"]: _dt(r["last"]) for r in rows}
+        return by_action, max(by_action.values(), default=None)
+
+    def decided_outcomes(self, limit: int = 500) -> list[tuple[str, str]]:
+        """판단이 끝난 (권고, 결과)를 오래된 순으로. 연속 무시 횟수 복원에 쓴다."""
+        rows = self._query(
+            "SELECT action, outcome FROM (SELECT action, outcome, issued_at, id FROM interventions"
+            " WHERE outcome != 'pending' ORDER BY issued_at DESC, id DESC LIMIT ?) ORDER BY issued_at, id",
+            (limit,),
+        )
+        return [(r["action"], r["outcome"]) for r in rows]
+
+    def recent_interventions(self, limit: int) -> list[InterventionRecord]:
+        rows = self._query("SELECT * FROM interventions ORDER BY issued_at DESC, id DESC LIMIT ?", (limit,))
+        return [
+            InterventionRecord(
+                id=r["id"],
+                issued_at=_dt(r["issued_at"]),
+                action=r["action"],
+                rule_id=r["rule_id"],
+                message=r["message"],
+                reasons=json.loads(r["reasons"]),
+                outcome=r["outcome"],
+                outcome_at=_dt(r["outcome_at"]) if r["outcome_at"] else None,
+            )
+            for r in rows
+        ]
+
+    def intervention_summary(self, since: datetime | None) -> InterventionSummary:
+        where, params = ("WHERE issued_at >= ?", (_iso(since),)) if since else ("", ())
+        rows = self._query(f"SELECT action, outcome, COUNT(*) AS n FROM interventions {where} GROUP BY action, outcome", params)
+        overall, by_action = OutcomeCounts(), {}
+        for r in rows:
+            counts = by_action.setdefault(r["action"], OutcomeCounts())
+            for target in (overall, counts):
+                target.total += r["n"]
+                setattr(target, r["outcome"], getattr(target, r["outcome"]) + r["n"])
+        return InterventionSummary(since=since, overall=overall, by_action=by_action)

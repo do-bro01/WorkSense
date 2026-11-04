@@ -280,3 +280,39 @@ class SessionRecord(_Strict):
     avg_co2_ppm: float | None = None
     max_co2_ppm: int | None = None
     avg_temperature_c: float | None = None
+
+
+
+# ---------- 서버 → 대시보드: GET /api/interventions ----------
+
+
+class InterventionOutcome(str, Enum):
+    pending = "pending"
+    followed = "followed"
+    ignored = "ignored"
+
+
+class InterventionRecord(_Strict):
+    id: int
+    issued_at: AwareDatetime
+    action: str
+    rule_id: str
+    message: str
+    reasons: list[str] = []
+    outcome: InterventionOutcome
+    outcome_at: AwareDatetime | None = None
+
+
+class OutcomeCounts(_Strict):
+    total: int = 0
+    followed: int = 0
+    ignored: int = 0
+    pending: int = 0
+
+
+class InterventionSummary(_Strict):
+    """평가 계획(기획서 7.8)의 알림 수·반응률 측정에 쓴다."""
+
+    since: AwareDatetime | None = None
+    overall: OutcomeCounts
+    by_action: dict[str, OutcomeCounts] = {}

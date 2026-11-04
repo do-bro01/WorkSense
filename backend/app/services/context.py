@@ -1,8 +1,9 @@
-"""현재 상황을 모아 Context Engine에 넣고, 권고를 관리한다."""
+"""현재 상황을 모아 Context Engine에 넣고, 권고와 개입 로그를 관리한다."""
 
 from datetime import datetime, timedelta
 
 from backend.app.analysis.context import ContextConfig, Recommender, Situation, StepResult, co2_trend
+from backend.app.analysis.intervention import PENDING, Baseline, IgnorePenalty, PendingIntervention, judge
 from backend.app.database.db import Database
 from backend.app.schemas import PostureStatus
 from backend.app.services.environment import EnvironmentMonitor
@@ -28,8 +29,15 @@ class ContextService:
         self.environment = environment
         self.posture = posture
         self.session = session
-        self.recommender = Recommender(cfg)
+        self.penalty = IgnorePenalty(cfg.interventions)
+        self.recommender = Recommender(cfg, cooldown_multiplier=self.penalty.multiplier)
         self.last: StepResult | None = None
+
+        # 서버를 다시 켰을 때: 판단 중이던 권고, 마지막 권고 시각(쿨다운), 연속 무시 횟수를 되살린다
+        self.pending: list[PendingIntervention] = db.pending_interventions()
+        self.recommender.restore(*db.last_issued())
+        for action, outcome in db.decided_outcomes():
+            self.penalty.record(action, outcome)
 
     def situation(self, now: datetime) -> Situation:
         snap = self.session.tracker.view(now)
@@ -60,10 +68,29 @@ class ContextService:
             humidity_state=env.state("humidity_pct"),
             illuminance_lux=env.smoothed("illuminance_lux"),
             light_state=env.state("illuminance_lux"),
+            break_count=snap.break_count,
         )
 
     def evaluate(self, now: datetime) -> StepResult:
-        """지금 상황을 판단한다. 새로 낸 권고는 result.issued에 담긴다 (알림·개입 로그는 여기에 붙인다)."""
+        """지금 상황을 판단한다. 새로 낸 권고는 개입 로그에 남기고, 판단 중인 권고의 결과를 갱신한다."""
         self.session.close_if_idle(now)
-        self.last = self.recommender.step(self.situation(now))
-        return self.last
+        sit = self.situation(now)
+        result = self.recommender.step(sit)
+        if result.issued:
+            baseline = Baseline(break_count=sit.break_count, co2_ppm=sit.co2_ppm)
+            new_id = self.db.insert_intervention(result.issued, result.issued_rule_id, baseline)
+            self.pending.append(PendingIntervention(new_id, result.issued.action, result.issued.issued_at, baseline))
+        self._judge_pending(sit)
+        self.last = result
+        return result
+
+    def _judge_pending(self, sit: Situation) -> None:
+        still = []
+        for p in self.pending:
+            outcome = judge(p, sit, self.cfg.interventions)
+            if outcome == PENDING:
+                still.append(p)
+                continue
+            self.db.set_intervention_outcome(p.id, outcome, sit.now)
+            self.penalty.record(p.action, outcome)
+        self.pending = still

@@ -273,7 +273,14 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
   - 이미 낸 권고는 조건이 이어지는 동안 화면에 계속 보이고, 해결되면 사라진다.
   - 세션 없음·휴식 중·일시정지 중에는 권고하지 않는다. 문제 목록은 계속 보여준다. 돌아오면 그때 다시 판단하므로 "복귀 직후 한 번" 안내가 된다.
   - 작업 시작 20분 안에는 자세 단독 권고(`fix_posture`)를 하지 않는다.
-- **아직 없는 것:** 연속으로 무시하면 빈도 줄이기 (사용자 반응을 아는 개입 로그와 함께 만든다), 바깥 공기 반영 (P1), 서버 재시작 시 쿨다운 기록 복원
+- **개입 로그** (`backend/app/analysis/intervention.py`, 기준은 `context.yaml`의 `interventions`): 권고를 낼 때마다 `interventions`에 남기고, 10분 안에 상황이 바뀌면 `followed`, 아니면 `ignored`로 기록한다.
+  - 휴식 권고: 휴식(2분 이상 자리 비움)이 시작되면 따른 것
+  - 환기 권고: CO2가 100ppm 이상 떨어지거나 환기 권장 상태를 벗어나면 따른 것
+  - 자세 권고: 자세가 good으로 돌아오면 따른 것 (자리를 떠난 것은 아님)
+  - 조명·온도·습도 권고: 그 지표가 적정으로 돌아오면 따른 것
+- **연속 무시:** 같은 권고를 연속 2번 무시하면 그 권고의 쿨다운을 2배, 3번이면 4배(최대)로 늘린다. 한 번 따르면 원래대로 돌아간다.
+- **재시작:** 판단 중이던 권고, 권고별 마지막 시각(쿨다운), 연속 무시 횟수를 개입 로그에서 되살린다.
+- **아직 없는 것:** 바깥 공기 반영 (P1), 데스크톱 알림 (다음 단계)
 
 ### 기본 규칙
 
@@ -319,7 +326,7 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 | `posture_readings` | id, captured_at, received_at, status, camera_mode, face_scale_ratio, neck_ratio, head_pitch_delta_deg, shoulder_height_ratio, shoulder_tilt_delta_deg, bad_prob, label, pause_reason, calibration_id | 구현 |
 | `calibrations` | id, saved_at, captured_at, duration_sec, sample_count, face_scale, neck, head_pitch_deg, shoulder_height, shoulder_tilt_deg | 구현 |
 | `work_sessions` | id, started_at, ended_at, work_minutes, break_count, warning_posture_minutes, bad_posture_minutes, bad_sample_minutes, avg_co2_ppm, max_co2_ppm, avg_temperature_c | 구현 |
-| `interventions` | id, timestamp, recommendation, reasons, user_response, recovered_within_10min | 예정 |
+| `interventions` | id, issued_at, action, rule_id, message, reasons(JSON), baseline_break_count, baseline_co2_ppm, outcome(pending/followed/ignored), outcome_at | 구현 |
 | `outdoor_readings` | id, timestamp, observed_at, temperature, humidity, precipitation_type, pm25, pm10, pm25_grade, station_name | 예정 (P1) |
 
 - 구현은 `backend/app/database/db.py`(표준 `sqlite3`)에 있다. 파일 위치는 기본 `data/worksense.db`이고 `WORKSENSE_DB_PATH`로 바꾼다.
@@ -339,7 +346,8 @@ Context Engine의 "작업 100분 이상" 같은 조건은 **연속 착석 시간
 | GET | `/api/posture/current`, `/api/posture/history` | 자세 현재값, 이력 |
 | GET | `/api/context/current` | 현재 통합 상태와 권고 |
 | GET | `/api/sessions` | 끝난 작업 세션 목록 |
-| GET/POST | `/api/interventions` | 개입 로그 조회, 사용자 반응 기록 |
+| GET | `/api/interventions` | 개입 로그 (권고와 결과) |
+| GET | `/api/interventions/summary` | 권고 수와 반응 집계 (평가용) |
 | GET | `/api/outdoor/current` | 최근 바깥 공기 정보 |
 | GET/PUT | `/api/settings/location` | 지역 설정 (격자 좌표, 측정소 저장) |
 
