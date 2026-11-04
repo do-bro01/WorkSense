@@ -29,5 +29,5 @@ posture = [
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["backend/tests"]
+testpaths = ["backend/tests", "posture/tests"]
 pythonpath = ["."]
