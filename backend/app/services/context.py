@@ -53,6 +53,15 @@ class ContextService:
         latest = self.db.latest_sensor()
         return latest is not None and (now - latest[0]).total_seconds() <= self.sensor_stale_sec
 
+    def metric_fresh(self, metric: str, now: datetime) -> bool:
+        """그 지표의 값이 sensor_stale_sec 안에 들어왔는가.
+
+        센서 전체가 끊긴 경우뿐 아니라, ESP32를 다시 켜서 CO2 센서가 예열 중이거나 한 센서만 계속
+        읽기에 실패해 null만 오는 경우에도 오래된 상태로 판단하지 않게 한다.
+        """
+        at = self.environment.last_value_at(metric)
+        return at is not None and (now - at).total_seconds() <= self.sensor_stale_sec
+
     def situation(self, now: datetime) -> Situation:
         snap = self.session.tracker.view(now)
         sample = self.db.latest_posture()
@@ -65,13 +74,12 @@ class ContextService:
         points = [(t, r.co2_ppm) for t, r in self.db.sensors_since(now - window) if r.co2_ppm is not None]
 
         env = self.environment
-        fresh = self.sensor_fresh(now)
 
         def state(metric: str) -> str | None:
-            return env.state(metric) if fresh else None
+            return env.state(metric) if self.metric_fresh(metric, now) else None
 
         def value(metric: str) -> float | None:
-            return env.smoothed(metric) if fresh else None
+            return env.smoothed(metric) if self.metric_fresh(metric, now) else None
 
         return Situation(
             now=now,
@@ -83,7 +91,7 @@ class ContextService:
             posture_state=self.posture.state(now),
             posture_since=self.posture.since(now),
             # 권고 이유에는 상태 판단과 같은 평활화 값을 쓴다 (원시값은 순간적으로 튈 수 있다)
-            # 센서가 끊겼으면 마지막 값으로 판단하지 않는다 (오래된 CO2로 환기 권고를 내지 않게)
+            # 센서가 끊겼거나 그 지표만 값이 안 오면 마지막 값으로 판단하지 않는다 (오래된 CO2로 환기 권고를 내지 않게)
             co2_ppm=_round(value("co2_ppm")),
             co2_state=state("co2_ppm"),
             co2_since=env.since("co2_ppm"),

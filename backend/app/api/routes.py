@@ -185,11 +185,11 @@ def current_context(request: Request) -> ContextOut:
 
     latest = db.latest_sensor()
     received_at, sensor = latest if latest else (None, None)
-    # 센서가 끊겼으면 마지막 값은 참고로 보여주되 상태는 비운다
+    # 센서가 끊겼거나 그 지표만 60초 넘게 값이 없으면, 마지막 값은 참고로 보여주되 상태는 비운다
     sensor_ok = _context(request).sensor_fresh(now)
 
     def env_state(metric: str) -> str | None:
-        return env.state(metric) if sensor_ok else None
+        return env.state(metric) if _context(request).metric_fresh(metric, now) else None
 
     environment = EnvironmentView(
         updated_at=received_at,

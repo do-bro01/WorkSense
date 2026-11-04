@@ -25,14 +25,17 @@ function Disconnected({ conn, what }: { conn: ConnectionView; what: string }) {
 
 export function EnvironmentCard({ context }: { context: ContextOut }) {
   const e = context.environment
+  const live = context.connections.sensor.connected
+  // 센서는 연결돼 있는데 값이 비어 있으면 (CO2 예열 중, 읽기 실패) 상태 대신 '측정 중'
+  const st = (value: number | null, state: string | null) => (value == null ? (live ? 'measuring' : null) : state)
   return (
     <section className="card">
       <h2>환경</h2>
       <Disconnected conn={context.connections.sensor} what="센서" />
-      <Row k="CO2" v={`${num(e.co2_ppm)} ppm`} state={e.co2_state} />
-      <Row k="온도" v={`${num(e.temperature_c, 1)} °C`} state={e.temperature_state} />
-      <Row k="습도" v={`${num(e.humidity_pct)} %`} state={e.humidity_state} />
-      <Row k="조도" v={`${num(e.illuminance_lux)} lux`} state={e.light_state} />
+      <Row k="CO2" v={`${num(e.co2_ppm)} ppm`} state={st(e.co2_ppm, e.co2_state)} />
+      <Row k="온도" v={`${num(e.temperature_c, 1)} °C`} state={st(e.temperature_c, e.temperature_state)} />
+      <Row k="습도" v={`${num(e.humidity_pct)} %`} state={st(e.humidity_pct, e.humidity_state)} />
+      <Row k="조도" v={`${num(e.illuminance_lux)} lux`} state={st(e.illuminance_lux, e.light_state)} />
     </section>
   )
 }
