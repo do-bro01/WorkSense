@@ -8,6 +8,7 @@ from backend.app.analysis.control import Control
 from backend.app.analysis.intervention import PENDING, Baseline, IgnorePenalty, PendingIntervention, judge
 from backend.app.database.db import Database
 from backend.app.notify import notification_text
+from backend.app.screen_lock import ScreenLockMonitor
 from backend.app.schemas import PostureStatus
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
@@ -29,10 +30,12 @@ class ContextService:
         sensor_stale_sec: float = 60,
         control: Control | None = None,
         notify: Callable[[str, str], object] | None = None,
+        screen_lock: ScreenLockMonitor | None = None,
     ):
         self.cfg = cfg
         self.control = control if control is not None else Control(0)
         self.notify = notify  # 새 권고를 데스크톱 알림으로 보낸다. None이면 보내지 않는다
+        self.screen_lock = screen_lock
         self.sensor_stale_sec = sensor_stale_sec
         self.db = db
         self.environment = environment
@@ -65,11 +68,15 @@ class ContextService:
         at = self.environment.last_value_at(metric)
         return at is not None and (now - at).total_seconds() <= self.sensor_stale_sec
 
+    def screen_locked(self) -> bool:
+        return self.screen_lock is not None and self.screen_lock.locked()
+
     def situation(self, now: datetime) -> Situation:
         snap = self.session.tracker.view(now)
         sample = self.db.latest_posture()
         # 대시보드에서 켠 일시정지는 자세 분석 프로세스가 반영하기 전이라도 바로 적용한다
-        paused = self.control.state(now).paused or (
+        # 화면이 잠겨 있으면 알림을 보내도 볼 사람이 없다
+        paused = self.control.state(now).paused or self.screen_locked() or (
             sample is not None and sample.status in (PostureStatus.paused, PostureStatus.camera_unavailable)
         )
 

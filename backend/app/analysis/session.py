@@ -11,7 +11,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from backend.app.schemas import PostureSampleIn, PostureStatus
+from backend.app.schemas import PauseReason, PostureSampleIn, PostureStatus
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,15 @@ class SessionSnapshot:
     bad_sample_minutes: float = 0.0
 
 
+def _is_present(sample: PostureSampleIn) -> bool:
+    """자리에 있는가. 회의·사용자 일시정지는 있는 것으로 보고, 화면 잠금은 자리를 떠난 것으로 본다."""
+    if sample.status is PostureStatus.no_person:
+        return False
+    if sample.status is PostureStatus.paused and sample.pause_reason is PauseReason.screen_locked:
+        return False
+    return True
+
+
 def _min(seconds: float) -> float:
     return round(max(seconds, 0.0) / 60, 1)
 
@@ -76,7 +85,7 @@ class SessionTracker:
         if self.last_at is not None and at <= self.last_at:
             return None
         gap = (at - self.last_at).total_seconds() if self.last_at else None
-        present = sample.status is not PostureStatus.no_person
+        present = _is_present(sample)
         finished = None
         s = self.active
 

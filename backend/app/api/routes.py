@@ -65,7 +65,9 @@ def _control(request: Request) -> Control:
 
 def _control_out(request: Request) -> ControlOut:
     s = _control(request).state(_now(request))
-    return ControlOut(paused=s.paused, pause_reason=s.reason, since=s.since, until=s.until)
+    return ControlOut(
+        paused=s.paused, pause_reason=s.reason, since=s.since, until=s.until, screen_locked=_context(request).screen_locked()
+    )
 
 
 def _now(request: Request) -> datetime:
@@ -246,6 +248,8 @@ def current_context(request: Request) -> ContextOut:
             controlled=True,
             paused_until=control.until,
         )
+    elif _context(request).screen_locked():
+        mode = ModeView(paused=True, pause_reason=PauseReason.screen_locked, camera_mode=mode.camera_mode)
     elif sample and sample.status is PostureStatus.paused:
         mode = ModeView(paused=True, pause_reason=sample.pause_reason, camera_mode=sample.camera_mode)
     elif sample and sample.status is PostureStatus.camera_unavailable:

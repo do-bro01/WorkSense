@@ -90,6 +90,8 @@ def main() -> None:
         os.environ["WORKSENSE_NOTIFY"] = "0"
     else:
         os.environ.setdefault("WORKSENSE_NOTIFY", "1")
+    # 화면 잠금 감지: 기록 재생은 지난 기록이라 끈다
+    os.environ["WORKSENSE_SCREEN_LOCK"] = "0" if args.replay else os.environ.get("WORKSENSE_SCREEN_LOCK", "1")
 
     node = shutil.which("node")
     if node is None:

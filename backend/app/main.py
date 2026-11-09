@@ -31,6 +31,7 @@ from backend.app.config import (
 )
 from backend.app.database.db import Database
 from backend.app.notify import Sender, sender_from_env
+from backend.app.screen_lock import ScreenLockMonitor, monitor_from_env
 from backend.app.services.context import ContextService
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
@@ -50,8 +51,9 @@ def create_app(
     context_config: Path = DEFAULT_CONTEXT_CONFIG,
     clock: Callable[[], datetime] | None = None,
     notify: Sender | None = None,
+    screen_lock: ScreenLockMonitor | None = None,
 ) -> FastAPI:
-    """notify를 주지 않으면 WORKSENSE_NOTIFY 환경변수로 데스크톱 알림을 켠다 (기본 꺼짐)."""
+    """notify, screen_lock을 주지 않으면 WORKSENSE_NOTIFY, WORKSENSE_SCREEN_LOCK 환경변수로 켠다 (기본 꺼짐)."""
     app = FastAPI(
         title="WorkSense API",
         version="0.2.0",
@@ -92,6 +94,7 @@ def create_app(
         app.state.sensor_stale_sec,
         control=app.state.control,
         notify=notify if notify is not None else sender_from_env(),
+        screen_lock=screen_lock if screen_lock is not None else monitor_from_env(),
     )
     app.state.clock = clock
     app.state.clock_speed = clock_speed

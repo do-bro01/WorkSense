@@ -394,3 +394,4 @@ class ControlOut(_Strict):
     pause_reason: ControlReason | None = None
     since: AwareDatetime | None = None
     until: AwareDatetime | None = Field(default=None, description="자동으로 풀리는 시각")
+    screen_locked: bool = Field(default=False, description="화면이 잠겨 있다. 자세 분석은 카메라를 닫고 paused/screen_locked를 보낸다")
