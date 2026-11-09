@@ -8,6 +8,9 @@ export interface Series {
   points: { t: number; v: number }[] // t: 밀리초
 }
 
+// 점 사이가 이보다 벌어지면 선을 끊는다 (자리 비움, 센서 끊김). 서버의 max_gap_sec(90초)와 같다
+const GAP_MS = 90_000
+
 const W = 600
 const H = 120
 const PAD = { left: 46, right: 10, top: 10, bottom: 22 }
@@ -43,7 +46,10 @@ function Panel({ series, start, end }: { series: Series; start: number; end: num
   const [lo, hi] = niceRange(pts.map((p) => p.v))
   const x = (t: number) => PAD.left + ((t - start) / (end - start)) * (W - PAD.left - PAD.right)
   const y = (v: number) => PAD.top + (1 - (v - lo) / (hi - lo)) * (H - PAD.top - PAD.bottom)
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
+  // 데이터가 빈 구간을 이어 그리면 그 사이에도 값이 있었던 것처럼 보여서, 새 선(M)으로 시작한다
+  const path = pts
+    .map((p, i) => `${i === 0 || p.t - pts[i - 1].t > GAP_MS ? 'M' : 'L'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`)
+    .join(' ')
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((r) => start + r * (end - start))
   const yTicks = [lo + (hi - lo) * 0.15, (lo + hi) / 2, hi - (hi - lo) * 0.15]
 
