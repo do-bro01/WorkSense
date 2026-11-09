@@ -23,6 +23,12 @@ def model_path(name: str) -> Path:
     return path
 
 
+def ensure_models() -> None:
+    """없는 모델만 받는다. calibration과 자세 분석 프로세스가 시작할 때 부른다."""
+    if any(not (MODEL_DIR / name).exists() for name in MODELS):
+        main()
+
+
 def main() -> None:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     for name, url in MODELS.items():

@@ -11,33 +11,20 @@
 
 import argparse
 import json
+import sys
 import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-import cv2
-
+from posture import preview
 from posture.camera import Camera, CameraUnavailable
-from posture.features import Landmarks, compute_features
+from posture.features import compute_features
 from posture.landmarks import Detector
 from posture.poses import POSES
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "data" / "experiments"
-WINDOW = "WorkSense posture (preview only, not saved)"
-
-
-def draw(frame, lm: Landmarks | None, text: str) -> None:
-    """미리보기 창에 점과 글자를 그린다. 창에만 보이고 저장하지 않는다."""
-    if lm is not None:
-        for p in (lm.nose, lm.shoulder_a, lm.shoulder_b, lm.face_left, lm.face_right, lm.forehead):
-            if p is not None:
-                cv2.circle(frame, (int(p.x), int(p.y)), 5, (0, 255, 0), -1)
-        cv2.line(frame, (int(lm.shoulder_a.x), int(lm.shoulder_a.y)), (int(lm.shoulder_b.x), int(lm.shoulder_b.y)), (0, 255, 0), 2)
-    # OpenCV 기본 글꼴은 한글을 못 그려서 영어로 쓴다
-    cv2.putText(frame, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
-    cv2.imshow(WINDOW, frame)
 
 
 def main() -> None:
@@ -64,9 +51,10 @@ def main() -> None:
             record(cam, detector, args, out_path)
     except CameraUnavailable as exc:
         print(f"[experiment] {exc}")
+        sys.exit(1)
     finally:
         detector.close()
-        cv2.destroyAllWindows()
+        preview.close()
 
 
 def record(cam: Camera, detector: Detector, args, out_path: Path) -> None:
@@ -84,9 +72,6 @@ def record(cam: Camera, detector: Detector, args, out_path: Path) -> None:
             if now - rec_start >= args.seconds:
                 break
             if frame is None or now - last < period:
-                if args.preview and frame is not None:
-                    if cv2.waitKey(1) & 0xFF == ord("q"):
-                        break
                 continue
             last = now
 
@@ -104,8 +89,8 @@ def record(cam: Camera, detector: Detector, args, out_path: Path) -> None:
                     "person": args.person,
                     "pose": args.pose,
                     "status": "ok" if features else "no_person",
-                    # 왜 못 썼는지: 사람(어깨·코)을 못 찾음 / 찾았지만 흐릿하거나 얼굴 없음
-                    "reason": None if features else ("no_pose" if lm is None else "unusable"),
+                    # 왜 못 썼는지: 얼굴도 몸도 못 찾음 / 몸만 찾고 얼굴은 못 찾음
+                    "reason": None if features else ("nothing" if lm is None else "no_face"),
                     "features": asdict(features) if features else None,
                     "analysis_ms": round(ms, 1),
                 }
@@ -114,12 +99,8 @@ def record(cam: Camera, detector: Detector, args, out_path: Path) -> None:
 
             if args.preview:
                 left = (rec_start - now) if not recording else args.seconds - (now - rec_start)
-                label = f"{'REC' if recording else 'READY'} {args.pose} {left:4.1f}s"
-                if features:
-                    pitch = f"{features.head_pitch_deg:+.1f}" if features.head_pitch_deg is not None else "-"
-                    label += f" face {features.face_scale:.2f} neck {features.neck:.2f} pitch {pitch}"
-                draw(frame, lm, label)
-                if cv2.waitKey(1) & 0xFF == ord("q"):
+                label = f"{'REC' if recording else 'READY'} {args.pose} {left:4.1f}s {preview.describe(features)}"
+                if not preview.show(frame, lm, label):
                     break
             del frame  # 분석이 끝난 프레임은 바로 버린다
 

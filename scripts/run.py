@@ -1,13 +1,16 @@
 """WorkSense를 한 번에 실행한다. 맥과 윈도우에서 같이 쓴다.
 
-    uv run python scripts/run.py           # 서버 + 대시보드
-    uv run python scripts/run.py --mock    # 가짜 ESP32·자세 데이터까지
+    uv run python scripts/run.py           # 서버 + 대시보드 + 웹캠 자세 분석
+    uv run python scripts/run.py --mock    # 웹캠 대신 가짜 ESP32·자세 데이터
+    uv run python scripts/run.py --no-posture   # 웹캠 자세 분석 없이
     uv run python scripts/run.py --replay data/recordings/x.jsonl --speed 10   # 기록 배속 재생 (발표용)
 
-Ctrl+C로 전부 종료한다. 자세 분석 프로세스는 만든 뒤 여기에 추가한다.
+Ctrl+C로 전부 종료한다. 자세 분석은 바른 자세 기준값이 등록될 때까지 카메라를 열지 않고 기다린다
+(`uv run python -m posture.calibrate`).
 """
 
 import argparse
+import importlib.util
 import os
 import shutil
 import signal
@@ -68,6 +71,7 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=10.0, help="--replay 배속 (기본 10)")
     parser.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않음")
     parser.add_argument("--no-notify", action="store_true", help="데스크톱 알림을 끔")
+    parser.add_argument("--no-posture", action="store_true", help="웹캠 자세 분석을 띄우지 않음")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
     if args.mock and args.replay:
@@ -108,6 +112,12 @@ def main() -> None:
         time.sleep(2)  # 서버가 뜰 시간을 준다
         procs.append(start("가짜 ESP32", [py, "scripts/mock_esp32.py"]))
         procs.append(start("가짜 자세", [py, "scripts/mock_posture.py"]))
+    elif not args.replay and not args.no_posture:
+        if importlib.util.find_spec("mediapipe") is None:
+            print("[run] 자세 분석 의존성이 없어 웹캠 분석은 건너뜁니다. `uv sync --group posture`로 설치하세요.")
+        else:
+            # 웹캠 자세 분석. 기준값이 없으면 카메라를 열지 않고 기다린다 (posture/README.md)
+            procs.append(start("자세 분석", [py, "-m", "posture"]))
     if args.replay:
         time.sleep(2)
         procs.append(start("기록 재생", [py, "scripts/replay.py", str(args.replay), "--speed", str(args.speed)]))
