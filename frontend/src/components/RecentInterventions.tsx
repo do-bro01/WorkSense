@@ -36,7 +36,7 @@ export function RecentInterventions({ mode, onModeChange }: { mode: NotifyMode; 
   }
 
   return (
-    <section className="card wide">
+    <section className="card wide rise" style={{ '--i': 6 } as React.CSSProperties}>
       <div className="card-head">
         <h2>최근 권고</h2>
         <span className="seg" title="평가용: 하루씩 번갈아 쓰며 알림 수를 비교합니다">
@@ -54,7 +54,7 @@ export function RecentInterventions({ mode, onModeChange }: { mode: NotifyMode; 
         {(data ?? []).map((rec) => (
           <li key={rec.id}>
             <span className="t">{hhmm(rec.issued_at)}</span>
-            <span>
+            <span className="msg">
               {rec.message}
               {rec.reasons.length > 0 && <span className="why">{rec.reasons.join(' · ')}</span>}
             </span>

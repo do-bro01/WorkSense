@@ -6,12 +6,14 @@ import { EnvironmentCard, PostureCard, WorkTimeCard } from './components/Cards'
 import { TrendChart, type Series } from './components/TrendChart'
 import { SessionSummary } from './components/SessionSummary'
 import { RecentInterventions } from './components/RecentInterventions'
+import { useTheme } from './useTheme'
 
 const TREND_MINUTES = 60
 
 // 화면 구성은 docs/figures/fig1(평소), fig2(권고가 있을 때)를 따른다.
 export default function App() {
   const { data: context, error, refresh } = usePoll<ContextOut>('/api/context/current', 2000)
+  const { theme, toggle } = useTheme()
   const { data: envHistory } = usePoll<EnvironmentPoint[]>(`/api/environment/history?minutes=${TREND_MINUTES}`, 15000)
   const { data: postureHistory } = usePoll<PostureSample[]>(`/api/posture/history?minutes=${TREND_MINUTES}`, 15000)
   const { data: summary } = usePoll<InterventionSummary>('/api/interventions/summary?hours=24', 15000)
@@ -23,7 +25,12 @@ export default function App() {
     {
       label: 'CO2',
       unit: 'ppm',
-      color: 'var(--co2)',
+      color: 'var(--breath)',
+      minSpan: 200,
+      bands: [
+        { from: 1000, to: 1500, fill: 'var(--zone-caution)', label: '주의' },
+        { from: 1500, fill: 'var(--zone-ventilate)', label: '환기 권장' },
+      ],
       points: (envHistory ?? [])
         .filter((p) => p.co2_ppm != null)
         .map((p) => ({ t: new Date(p.received_at).getTime(), v: p.co2_ppm as number })),
@@ -31,7 +38,8 @@ export default function App() {
     {
       label: '고개 숙임 각도',
       unit: '°, 기준 대비',
-      color: 'var(--pose)',
+      color: 'var(--spine)',
+      minSpan: 10,
       points: (postureHistory ?? [])
         .filter((p) => p.features)
         .map((p) => ({ t: new Date(p.captured_at).getTime(), v: p.features!.head_pitch_delta_deg })),
@@ -40,7 +48,7 @@ export default function App() {
 
   return (
     <main>
-      <Header context={context} onControlChange={refresh} />
+      <Header context={context} onControlChange={refresh} theme={theme} onToggleTheme={toggle} />
       {error && <p className="error">서버에 연결할 수 없습니다: {error}</p>}
       {context && (
         <>

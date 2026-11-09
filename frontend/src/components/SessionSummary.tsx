@@ -5,7 +5,7 @@ export function SessionSummary({ context, summary }: { context: ContextOut; summ
   const s = context.session
   const o = summary?.overall
   return (
-    <section className="card">
+    <section className="card rise" style={{ '--i': 5 } as React.CSSProperties}>
       <h2>세션 요약</h2>
       <div className="row">
         <span className="k">총 작업 시간</span>
