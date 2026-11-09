@@ -58,7 +58,7 @@ def test_pausing_again_restarts_timer():
 
 def test_control_starts_not_paused(client):
     body = client.get("/api/control").json()
-    assert body == {"paused": False, "pause_reason": None, "since": None, "until": None}
+    assert body == {"paused": False, "pause_reason": None, "since": None, "until": None, "screen_locked": False}
 
 
 def test_meeting_mode_shows_in_context(client, clock):

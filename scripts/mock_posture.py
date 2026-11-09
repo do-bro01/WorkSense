@@ -3,7 +3,7 @@
     uv run python scripts/mock_posture.py --interval 1
 
 바른 자세 구간과 나쁜 자세 구간을 번갈아 보내고, 가끔 자리를 비운 것처럼 no_person을 보낸다.
-대시보드에서 회의 모드·일시정지를 켜면 (GET /api/control) 실제 자세 분석 프로세스처럼 paused를 보낸다.
+대시보드에서 회의 모드·일시정지를 켜거나 화면이 잠기면 (GET /api/control) 실제 자세 분석 프로세스처럼 paused를 보낸다.
 """
 
 import argparse
@@ -85,6 +85,9 @@ def main() -> None:
             if control and control.get("paused"):
                 payload["status"] = "paused"
                 payload["pause_reason"] = control["pause_reason"]
+            elif control and control.get("screen_locked"):
+                payload["status"] = "paused"
+                payload["pause_reason"] = "screen_locked"
             elif random.random() < 0.03:
                 payload["status"] = "no_person"
             else:
