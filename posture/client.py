@@ -21,6 +21,14 @@ class ServerApi:
         except httpx.HTTPError:
             return False
 
+    def control(self) -> dict | None:
+        """대시보드 일시정지·화면 잠금 상태 (GET /api/control). 읽지 못하면 None이고, 그동안은 평소처럼 분석한다."""
+        try:
+            res = self.http.get("/api/control")
+        except httpx.HTTPError:
+            return None
+        return res.json() if res.status_code == 200 else None
+
     def latest_calibration(self) -> tuple[int, AbsoluteFeatures] | None:
         """가장 최근 기준값과 번호. 등록한 적이 없으면 None."""
         res = self.http.get("/api/calibration/latest")
