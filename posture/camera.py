@@ -1,6 +1,6 @@
 """웹캠 열기·읽기·닫기. OS별 카메라 처리는 이 모듈에만 둔다 (docs/specs/자세분석_프로세스.md 5장).
 
-M1은 계속 켜기만 쓴다. 가끔 켜기와 열기 실패 재시도는 M3에서 추가한다.
+계속 켜기는 열어 둔 채 읽고, 가끔 켜기는 간격마다 열고 닫는다. 언제 열고 닫을지는 `posture/__main__.py`가 정한다.
 프레임은 읽어서 넘기기만 하고 어디에도 저장하지 않는다.
 """
 
@@ -53,6 +53,10 @@ class Camera:
                 "실행한 앱(터미널 또는 VS Code)을 켠 뒤, 그 앱을 다시 실행합니다."
             )
         raise CameraUnavailable(message)
+
+    @property
+    def is_open(self) -> bool:
+        return self._cap is not None
 
     def looks_blocked(self, frame: np.ndarray) -> bool:
         """프레임이 거의 완전히 검으면 가림막·카메라 끄기 키를 의심한다. 윈도우는 이때도 열기에 성공한다."""
