@@ -522,4 +522,5 @@ WorkSense/
 | [docs/구매목록.md](docs/구매목록.md) | 부품, 배선, 납땜 |
 | [docs/기획서/보완점.md](docs/기획서/보완점.md) | v1 검토 의견 |
 | [docs/presentation/기획발표.md](docs/presentation/기획발표.md) | 기획 발표 자료 |
+| [docs/presentation/중간발표.md](docs/presentation/중간발표.md) | 중간 발표 자료 (Marp). 대본은 [중간발표_대본.md](docs/presentation/중간발표_대본.md), 같은 문장이 각 장의 메모에도 있다 |
 | [docs/figures/](docs/figures/) | 그림 원본과 PNG |
