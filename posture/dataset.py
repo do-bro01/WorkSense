@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from posture.download_models import ROOT
-from posture.features import AbsoluteFeatures, Landmarks
+from posture.features import AbsoluteFeatures, Landmarks, Point
 from posture.poses import CLASSES
 
 DATASET_DIR = ROOT / "data" / "dataset"
@@ -43,6 +43,33 @@ def frame_record(t: datetime, lm: Landmarks, features: AbsoluteFeatures) -> dict
         "rotation": [[_r(c) for c in row] for row in lm.rotation] if lm.rotation else None,
         "abs_features": {k: (_r(v) if v is not None else None) for k, v in asdict(features).items()},
     }
+
+
+def record_landmarks(record: dict) -> Landmarks:
+    """저장한 프레임 → Landmarks. 특징값에 쓰는 점은 posture/landmarks.py와 같은 번호로 다시 뽑는다."""
+    w, h = record["image"]["w"], record["image"]["h"]
+    face, pose = record.get("face"), record.get("pose")
+
+    def px(p, visibility: float = 1.0) -> Point:
+        return Point(p[0] * w, p[1] * h, visibility)
+
+    return Landmarks(
+        face_left=px(face[234]) if face else None,
+        face_right=px(face[454]) if face else None,
+        forehead=px(face[10]) if face else None,
+        rotation=record.get("rotation"),
+        nose=px(pose[0], pose[0][3]) if pose else None,
+        shoulder_a=px(pose[11], pose[11][3]) if pose else None,
+        shoulder_b=px(pose[12], pose[12][3]) if pose else None,
+        image_width=w,
+        image_height=h,
+        face_mesh=tuple(tuple(p) for p in face) if face else None,
+        pose_points=tuple(tuple(p) for p in pose) if pose else None,
+    )
+
+
+def record_features(record: dict) -> AbsoluteFeatures:
+    return AbsoluteFeatures(**record["abs_features"])
 
 
 class SegmentWriter:
