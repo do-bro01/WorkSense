@@ -1,6 +1,6 @@
 """프레임 → MediaPipe Pose·Face → 특징값 계산에 쓰는 점만 추린 Landmarks.
 
-랜드마크 원본 전체는 여기서 버리고, 필요한 점만 픽셀 좌표로 바꿔 넘긴다.
+특징값에 쓰는 점은 픽셀 좌표로 바꿔 넘기고, 원본 점 좌표(정규화)도 함께 넘긴다.
 """
 
 import cv2
@@ -48,18 +48,20 @@ class Detector:
             return Point(lm.x * w, lm.y * h, visibility)
 
         face = self.face.detect(image)
-        face_left = face_right = forehead = rotation = None
+        face_left = face_right = forehead = rotation = face_mesh = None
         if face.face_landmarks:
             pts = face.face_landmarks[0]
             face_left, face_right, forehead = px(pts[FACE_EDGE_A]), px(pts[FACE_EDGE_B]), px(pts[FOREHEAD])
+            face_mesh = tuple((p.x, p.y, p.z) for p in pts)
             if face.facial_transformation_matrixes:
                 rotation = np.asarray(face.facial_transformation_matrixes[0])[:3, :3].tolist()
 
         # 어깨가 화면 아래로 잘리면 몸을 못 찾을 수 있다. 얼굴만 있어도 쓸 수 있는 프레임이다
-        nose = shoulder_a = shoulder_b = None
+        nose = shoulder_a = shoulder_b = pose_points = None
         pose = self.pose.detect(image)
         if pose.pose_landmarks:
             body = pose.pose_landmarks[0]
+            pose_points = tuple((p.x, p.y, p.z, p.visibility if p.visibility is not None else 0.0) for p in body)
 
             def body_point(i: int) -> Point:
                 lm = body[i]
@@ -79,6 +81,8 @@ class Detector:
             shoulder_b=shoulder_b,
             image_width=w,
             image_height=h,
+            face_mesh=face_mesh,
+            pose_points=pose_points,
         )
 
     def close(self) -> None:

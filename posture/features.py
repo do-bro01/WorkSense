@@ -28,7 +28,7 @@ class Point:
 
 @dataclass(frozen=True)
 class Landmarks:
-    """한 프레임에서 특징값 계산에 쓰는 점만 추린 것. 원본 랜드마크 전체는 들고 다니지 않는다."""
+    """한 프레임의 점. 특징값 계산에 쓰는 점은 픽셀 좌표로 추리고, 원본 점 좌표는 face_mesh·pose_points에 담는다."""
 
     face_left: Point | None  # 얼굴 좌우 끝 (Face Landmarker 234, 454). 얼굴을 못 찾으면 None
     face_right: Point | None
@@ -39,6 +39,9 @@ class Landmarks:
     shoulder_b: Point | None
     image_width: int
     image_height: int
+    # 원본 점 좌표 (정규화 0~1). 특징값 계산에는 쓰지 않고, 자세 모델 입력·라이브 뷰·데이터 수집에 쓴다
+    face_mesh: tuple[tuple[float, float, float], ...] | None = None  # 얼굴 478점 (x, y, z)
+    pose_points: tuple[tuple[float, float, float, float], ...] | None = None  # 몸 33점 (x, y, z, visibility)
 
 
 @dataclass(frozen=True)
