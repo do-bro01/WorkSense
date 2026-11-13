@@ -13,6 +13,7 @@ issues:
 
 notify:
   global_cooldown_min: 10      # 어떤 권고든 새로 내고 나면 이 시간 동안은 다른 권고도 새로 내지 않는다
+  snooze_min: 10               # 대시보드 "10분 뒤에": 이만큼 뒤에 조건이 아직 맞으면 쿨다운과 상관없이 다시 알린다
 
 # 회의 모드·일시정지 (대시보드 버튼, /api/control)
 control:

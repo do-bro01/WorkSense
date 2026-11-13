@@ -161,6 +161,8 @@ class Database:
             ("notify_mode", "TEXT NOT NULL DEFAULT 'combined'"),
             ("inappropriate", "INTEGER NOT NULL DEFAULT 0"),
             ("feedback_at", "TEXT"),
+            ("user_response", "TEXT"),  # 대시보드 반응 버튼 (했어요 / 10분 뒤에)
+            ("user_response_at", "TEXT"),
         ):
             if name not in have:
                 self._conn.execute(f"ALTER TABLE interventions ADD COLUMN {name} {ddl}")
@@ -443,6 +445,20 @@ class Database:
             self._conn.commit()
             return cur.rowcount > 0
 
+    def set_intervention_response(self, intervention_id: int, response: str, at: datetime) -> bool:
+        """반응 버튼(했어요 / 10분 뒤에). 그 권고가 없으면 False. 자동 판단(outcome)은 따로 남는다."""
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE interventions SET user_response = ?, user_response_at = ? WHERE id = ?",
+                (response, _iso(at), intervention_id),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def get_intervention(self, intervention_id: int) -> InterventionRecord | None:
+        rows = self._query("SELECT * FROM interventions WHERE id = ?", (intervention_id,))
+        return self._intervention_row(rows[0]) if rows else None
+
     # ---------- 알림 방식 (평가) ----------
 
     def set_notify_mode(self, mode: str, at: datetime) -> None:
@@ -477,14 +493,23 @@ class Database:
         by_action = {r["action"]: _dt(r["last"]) for r in rows}
         return by_action, max(by_action.values(), default=None)
 
-    def decided_outcomes(self, limit: int = 500) -> list[tuple[str, str]]:
-        """판단이 끝난 (권고, 결과)를 오래된 순으로. 연속 무시 횟수 복원에 쓴다."""
+    def decided_outcomes(self, limit: int = 500) -> list[tuple[str, str, str | None]]:
+        """판단이 끝난 (권고, 결과, 반응 버튼)을 오래된 순으로. 연속 무시 횟수 복원에 쓴다."""
         rows = self._query(
-            "SELECT action, outcome FROM (SELECT action, outcome, issued_at, id FROM interventions"
+            "SELECT action, outcome, user_response FROM (SELECT action, outcome, user_response, issued_at, id FROM interventions"
             " WHERE outcome != 'pending' ORDER BY issued_at DESC, id DESC LIMIT ?) ORDER BY issued_at, id",
             (limit,),
         )
-        return [(r["action"], r["outcome"]) for r in rows]
+        return [(r["action"], r["outcome"], r["user_response"]) for r in rows]
+
+    def user_responses(self, ids: list[int]) -> dict[int, str]:
+        if not ids:
+            return {}
+        rows = self._query(
+            f"SELECT id, user_response FROM interventions WHERE user_response IS NOT NULL AND id IN ({','.join('?' * len(ids))})",
+            tuple(ids),
+        )
+        return {r["id"]: r["user_response"] for r in rows}
 
     @staticmethod
     def _intervention_row(r: sqlite3.Row) -> InterventionRecord:
@@ -499,6 +524,8 @@ class Database:
             outcome_at=_dt(r["outcome_at"]) if r["outcome_at"] else None,
             notify_mode=r["notify_mode"],
             inappropriate=bool(r["inappropriate"]),
+            user_response=r["user_response"],
+            user_response_at=_dt(r["user_response_at"]) if r["user_response_at"] else None,
         )
 
     def recent_interventions(self, limit: int) -> list[InterventionRecord]:

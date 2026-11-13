@@ -48,7 +48,7 @@ function Dashboard({ context, refresh }: { context: ContextOut; refresh: () => v
 
   return (
     <>
-      <RecommendationBox context={context} />
+      <RecommendationBox context={context} onRespond={refresh} />
       <div className="grid three">
         <EnvironmentCard context={context} />
         <PostureCard context={context} />

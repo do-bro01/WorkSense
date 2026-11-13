@@ -121,6 +121,7 @@ def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
             co2_trend_ppm_per_min=float(issues["co2_trend_ppm_per_min"]),
         ),
         global_cooldown_min=float(raw["notify"]["global_cooldown_min"]),
+        snooze_min=float(raw["notify"].get("snooze_min", 10)),
         rules=tuple(rules),
         interventions=InterventionConfig(
             window_min=float(raw["interventions"]["window_min"]),

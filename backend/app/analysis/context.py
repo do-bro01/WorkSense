@@ -62,6 +62,7 @@ class ContextConfig:
     global_cooldown_min: float
     rules: tuple[Rule, ...]
     interventions: InterventionConfig
+    snooze_min: float = 10  # "10분 뒤에"를 누르면 이만큼 뒤에 다시 알린다
 
 
 # ---------- 입력 ----------
@@ -314,6 +315,7 @@ class Recommender:
     _mode: str = field(default=COMBINED, repr=False)
     # 행동별로 마지막 권고를 낼 때의 이슈 심각도와 CO2 (상황이 더 나빠졌는지 보려고). 메모리에만 둔다
     _issued_snapshot: dict[str, tuple[dict[IssueType, int], int | None]] = field(default_factory=dict, repr=False)
+    _snoozed: dict[str, datetime] = field(default_factory=dict, repr=False)  # 규칙 id → 다시 낼 수 있는 시각
 
     def step(self, sit: Situation, mode: str = COMBINED) -> StepResult:
         if mode != self._mode:
@@ -321,6 +323,7 @@ class Recommender:
             self._current, self._current_rule, self._separate_shown = None, None, {}
             self._mode = mode
         issues = build_issues(sit, self.cfg.issues)
+        self._prune_snoozed(issues, sit)
         if sit.hold:
             return StepResult(issues, None)
         if mode == SEPARATE:
@@ -332,7 +335,7 @@ class Recommender:
             return StepResult(issues, None)
 
         if self._can_issue(match.rule, sit.now, escalated=self._escalated(match, sit)):
-            rec = self._issue(match, sit)
+            rec = self._issue(match, sit, separate=True)
             self._current, self._current_rule = rec, match.rule
             return StepResult(issues, rec, ((rec, match.rule.id),))
 
@@ -360,14 +363,21 @@ class Recommender:
         current = max((rec for _, rec in shown.values()), key=lambda r: r.issued_at, default=None)
         return StepResult(issues, current, tuple(new))
 
-    def _issue(self, match: Match, sit: Situation) -> Recommendation:
+    def _issue(self, match: Match, sit: Situation, separate: bool = False) -> Recommendation:
+        """separate: 묶은 권고면 따로 알렸다면 냈을 문구들을 붙인다 ("왜?" 설명)."""
+        others = []
+        if separate and len(match.issues) > 1:
+            others = [m.rule.message for m in single_issue_matches(list(match.issues), sit, self.cfg.rules)]
         rec = Recommendation(
             action=match.rule.action,
             message=match.rule.message,
             reasons=reasons_for(match, sit),
             issued_at=sit.now,
             cooldown_until=sit.now + self._cooldown(match.rule),
+            rule_id=match.rule.id,
+            separate_messages=others,
         )
+        self._snoozed.pop(match.rule.id, None)
         self._last_by_action[rec.action] = sit.now
         self._last_any = sit.now
         self._issued_snapshot[rec.action] = ({i.type: SEVERITY_ORDER[i.severity] for i in match.issues}, sit.co2_ppm)
@@ -387,6 +397,39 @@ class Recommender:
             and sit.co2_ppm - co2_before >= self.cfg.interventions.escalate_co2_ppm
         )
 
+    # ---------- 반응 버튼 ----------
+
+    def _displayed(self) -> Recommendation | None:
+        if self._mode == SEPARATE:
+            return max((rec for _, rec in self._separate_shown.values()), key=lambda r: r.issued_at, default=None)
+        return self._current
+
+    def _hide_displayed(self) -> None:
+        shown = self._displayed()
+        self._current, self._current_rule = None, None
+        self._separate_shown = {k: v for k, v in self._separate_shown.items() if v[1] is not shown}
+
+    def is_displayed(self, intervention_id: int) -> bool:
+        shown = self._displayed()
+        return shown is not None and shown.intervention_id == intervention_id
+
+    def done(self, now: datetime) -> None:
+        """'했어요': 지금 보이는 권고를 내린다. 같은 규칙은 쿨다운이 끝나야 다시 나온다."""
+        self._hide_displayed()
+
+    def snooze(self, rule_id: str, until: datetime) -> None:
+        """'10분 뒤에': 지금 보이는 권고를 내리고, until이 지나 조건이 아직 맞으면 쿨다운과 상관없이 다시 낸다."""
+        self._hide_displayed()
+        self._snoozed[rule_id] = until
+
+    def _prune_snoozed(self, issues: list[Issue], sit: Situation) -> None:
+        """조건이 사라진 규칙의 미루기 기록은 지운다."""
+        rules = {r.id: r for r in self.cfg.rules}
+        for rule_id in list(self._snoozed):
+            rule = rules.get(rule_id)
+            if rule is None or rule_matches(rule, issues, sit) is None:
+                del self._snoozed[rule_id]
+
     def restore(self, last_by_action: dict[str, datetime], last_any: datetime | None) -> None:
         """서버를 다시 켰을 때 개입 로그에서 마지막 권고 시각을 되살린다."""
         self._last_by_action = dict(last_by_action)
@@ -398,6 +441,8 @@ class Recommender:
         return timedelta(minutes=rule.cooldown_min * multiplier)
 
     def _can_issue(self, rule: Rule, now: datetime, use_global: bool = True, escalated: bool = False) -> bool:
+        if rule.id in self._snoozed:
+            return now >= self._snoozed[rule.id]  # 미룬 시간이 지나면 쿨다운·전체 간격과 상관없이
         last = self._last_by_action.get(rule.action)
         if last is not None and now - last < self._cooldown(rule, escalated):
             return False

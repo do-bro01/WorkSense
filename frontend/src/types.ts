@@ -69,6 +69,9 @@ export interface Recommendation {
   reasons: string[]
   issued_at: string
   cooldown_until: string | null
+  intervention_id?: number | null
+  rule_id?: string | null
+  separate_messages?: string[]
 }
 
 export interface ModeView {
@@ -150,4 +153,6 @@ export interface InterventionRecord {
   outcome_at: string | null
   notify_mode: NotifyMode
   inappropriate: boolean
+  user_response?: 'done' | 'snooze' | null
+  user_response_at?: string | null
 }

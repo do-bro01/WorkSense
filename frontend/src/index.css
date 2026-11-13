@@ -704,3 +704,20 @@ footer { margin-top: 16px; color: var(--ink-faint); font-size: 12px; }
   .collect-steps { grid-template-columns: 1fr 1fr; }
 }
 .posture-kind { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+
+/* ---------- 권고 반응 버튼, 왜? ---------- */
+.now-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.why {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--well);
+  font-size: 13px;
+  color: var(--ink-soft);
+  display: grid;
+  gap: 6px;
+}
+.why p { margin: 0; }
+.why ul { margin: 0; padding-left: 18px; color: var(--ink); }
+.why-one { color: var(--fresh-air); font-weight: 600; }
+.why-rule { font: 11px var(--mono); color: var(--ink-faint); }

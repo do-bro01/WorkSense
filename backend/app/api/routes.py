@@ -16,6 +16,7 @@ from backend.app.schemas import (
     EnvironmentView,
     InterventionFeedbackIn,
     InterventionRecord,
+    InterventionResponseIn,
     InterventionSummary,
     ModeView,
     NotifyMode,
@@ -179,6 +180,15 @@ def intervention_feedback(intervention_id: int, body: InterventionFeedbackIn, re
     if not _db(request).set_intervention_feedback(intervention_id, body.inappropriate, _now(request)):
         raise HTTPException(status_code=404, detail="그런 권고 기록이 없습니다")
     return {"id": intervention_id, "inappropriate": body.inappropriate}
+
+
+@router.post("/interventions/{intervention_id}/response")
+def intervention_response(intervention_id: int, body: InterventionResponseIn, request: Request) -> InterventionRecord:
+    """대시보드 반응 버튼: 했어요(done) / 10분 뒤에(snooze). 자동 '따름' 판정은 그대로 한다."""
+    record = _context(request).respond(intervention_id, body.response.value, _now(request))
+    if record is None:
+        raise HTTPException(status_code=404, detail="그런 권고 기록이 없습니다")
+    return record
 
 
 @router.get("/settings/notify-mode")

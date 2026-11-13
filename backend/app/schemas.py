@@ -279,6 +279,9 @@ class Recommendation(_Strict):
     reasons: list[str] = []
     issued_at: AwareDatetime
     cooldown_until: AwareDatetime | None = None
+    intervention_id: int | None = Field(default=None, description="개입 로그 번호. 반응 버튼(POST /api/interventions/{id}/response)에 쓴다")
+    rule_id: str | None = Field(default=None, description="이 권고를 만든 규칙 (backend/config/context.yaml)")
+    separate_messages: list[str] = Field(default=[], description="묶은 권고일 때, 따로 알렸다면 냈을 권고 문구들")
 
 
 class NotifyMode(str, Enum):
@@ -372,6 +375,15 @@ class InterventionFeedbackIn(_Strict):
     inappropriate: bool = Field(description="부적절한 알림이었다고 표시. false로 다시 보내면 표시를 지운다")
 
 
+class UserResponse(str, Enum):
+    done = "done"  # 했어요
+    snooze = "snooze"  # 10분 뒤에
+
+
+class InterventionResponseIn(_Strict):
+    response: UserResponse
+
+
 class InterventionRecord(_Strict):
     id: int
     issued_at: AwareDatetime
@@ -383,6 +395,8 @@ class InterventionRecord(_Strict):
     outcome_at: AwareDatetime | None = None
     notify_mode: NotifyMode = NotifyMode.combined
     inappropriate: bool = False
+    user_response: UserResponse | None = Field(default=None, description="대시보드 반응 버튼 (자동 판단 outcome과 따로 남긴다)")
+    user_response_at: AwareDatetime | None = None
 
 
 class OutcomeCounts(_Strict):
