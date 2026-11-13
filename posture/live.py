@@ -26,7 +26,7 @@ from posture.dataset import DATASET_DIR, SegmentWriter, frame_record
 from posture.features import AbsoluteFeatures, Landmarks
 
 PING_SEC = 15.0  # 새 메시지가 없을 때 연결 유지용 주석을 보내는 간격
-MAX_RECORD_SEC = 180.0  # 수집 구간이 이보다 길면 버린다 (가장 긴 구간 90초의 2배). 화면이 끝을 못 알린 경우
+MAX_RECORD_SEC = 180.0  # 수집 구간이 이보다 길면 버린다 (가장 긴 구간 60초의 3배). 화면이 끝을 못 알린 경우
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKLOG = 64  # 느린 시청자를 위해 남겨 두는 최근 메시지 수
 

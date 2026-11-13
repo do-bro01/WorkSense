@@ -1,5 +1,5 @@
 // 데이터 수집 순서와 안내 문구 (설계 2026-11-13 7장 데이터 수집)
-// 구도마다 기준 자세 30초 → 자세 5가지 90초. 자세 이름은 posture/dataset.py의 SEGMENT_POSES와 같다.
+// 구도마다 기준 자세 30초 → 자세 5가지 60초 (2026-11-13: 90초에서 줄임, 한 사람 약 18분). 자세 이름은 posture/dataset.py의 SEGMENT_POSES와 같다.
 
 export type Framing = 'shoulders' | 'head_only'
 export type SegmentPose = 'baseline' | 'good' | 'closer' | 'neck_forward' | 'slouch' | 'looking_down'
@@ -9,11 +9,11 @@ export const POSES_IN_ORDER: SegmentPose[] = ['baseline', 'good', 'closer', 'nec
 
 export const SEGMENT_SEC: Record<SegmentPose, number> = {
   baseline: 30,
-  good: 90,
-  closer: 90,
-  neck_forward: 90,
-  slouch: 90,
-  looking_down: 90,
+  good: 60,
+  closer: 60,
+  neck_forward: 60,
+  slouch: 60,
+  looking_down: 60,
 }
 export const COUNTDOWN_SEC = 3
 // 화면 확인용 (?fast=1): 구간 2초, 카운트다운 1초

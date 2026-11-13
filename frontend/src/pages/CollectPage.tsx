@@ -61,7 +61,7 @@ function Intro({ onStart }: { onStart: (pid: string) => void }) {
   return (
     <section className="card collect-intro rise">
       <h2>데이터 수집</h2>
-      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모아요. 한 사람에 15~20분 걸려요.</p>
+      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모아요. 한 사람에 20분쯤 걸려요.</p>
       <ul className="collect-points">
         <li>화면 안내를 따라 자세 6가지를 두 가지 구도로 취해요. 자세마다 "시작"을 누르면 3초 뒤 기록해요.</li>
         <li>기록 시작과 끝은 소리로 알려 드려요. 소리를 켜 주세요.</li>
