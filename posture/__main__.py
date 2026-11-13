@@ -16,6 +16,8 @@
 - 라이브 뷰 시청자·데이터 수집·기준값 등록 중에는 계속 켜기로 초당 최대 8회 분석한다. 서버로 보내는 간격은
   원래 모드대로 지킨다.
 - GET /api/control이 일시정지(회의·사용자)나 화면 잠금이면 카메라를 닫고 paused를 보낸다. 풀리면 다시 분석한다.
+- 휴식(break)이면 카메라를 닫아 두고 10초마다 잠깐 열어 사람이 있는지만 본다. 자리를 떠났다가 돌아와
+  연속 2번 보이면 휴식을 끝낸다 (이슈 #24).
 - 카메라를 못 열거나 도중에 잃으면 camera_unavailable을 보내고 1분마다 다시 연다.
 """
 
@@ -28,6 +30,7 @@ import cv2
 import httpx
 
 from posture import preview
+from posture.break_watch import BreakWatch
 from posture.calibration_job import CalibrationJob, SendThrottle
 from posture.camera import Camera, CameraUnavailable
 from posture.classifier import PostureClassifier
@@ -47,6 +50,7 @@ RETRY_SEC = 60.0  # 카메라를 못 열면 이 간격으로 다시 연다
 INTERVALS = (5, 10, 30)  # 가끔 켜기 간격(초) 선택지
 LIVE_RATE = 8.0  # 라이브 뷰·수집·기준값 등록 중 초당 분석 횟수
 LIVE_PORT = 8001
+BREAK_CHECK_SEC = 10.0  # 휴식 중 사람이 돌아왔는지 확인하는 간격
 IDLE_SEC = 0.2  # 할 일이 없을 때 쉬는 간격 (라이브 뷰 요청에 바로 반응할 만큼 짧게)
 CAL_COUNTDOWN_SEC = 5.0  # 웹 기준값 등록: 자세를 잡을 준비 시간
 CAL_SECONDS = 30.0  # 웹 기준값 등록: 기록 시간
@@ -103,6 +107,7 @@ class Runner:
         self.detector = detector if detector is not None else Detector()
         self.cal_countdown, self.cal_seconds = CAL_COUNTDOWN_SEC, CAL_SECONDS
         self.classifier = classifier
+        self.break_watch: BreakWatch | None = None
         self.paused_for: str | None = None  # 지금 멈춰 있는 이유. 바뀔 때만 출력한다
         self.reason: str | None = None  # 마지막으로 읽은 일시정지 이유
         self.checked = 0.0  # 마지막 서버 확인 시각 (monotonic)
@@ -267,6 +272,38 @@ class Runner:
         if self.paused_for is not None:
             print(f"[{TAG}] 다시 분석합니다.")
             self.paused_for = None
+        self.break_watch = None
+
+    def on_break(self) -> None:
+        """휴식 중: 카메라를 잠깐 열어 사람이 있는지만 보고 닫는다. 돌아온 것이 확인되면 휴식을 끝낸다."""
+        self.job = None
+        self.hub.finish_calibration()
+        if self.paused_for != "break":
+            print(f"[{TAG}] 휴식: {BREAK_CHECK_SEC:.0f}초마다 자리에 돌아왔는지만 확인합니다.")
+            self.paused_for = "break"
+            self.break_watch = BreakWatch()
+        started = time.monotonic()
+        try:
+            self.open_camera()
+            items = burst(self.cam, self.detector, TAG)
+        except CameraUnavailable:
+            items = []
+        finally:
+            self.close_camera()
+        person = combine_burst([a.features for a in items]) is not None
+        self.hub.publish(frame_payload(now(), "paused", None, None, None, pause_reason="break"))
+        self.send(make_sample(now(), self.mode, status="paused", pause_reason="break"))
+        if self.break_watch.see(person):
+            try:
+                self.api.set_control(False)
+            except httpx.HTTPError as exc:
+                print(f"[{TAG}] 휴식을 끝내지 못했습니다: {exc}")
+            else:
+                print(f"[{TAG}] 자리에 돌아온 것을 확인해 휴식을 끝냈습니다.")
+                self.reason = None
+                self.resume_if_paused()
+                return
+        self.wait(BREAK_CHECK_SEC - (time.monotonic() - started), wake_on_live=False)
 
     def idle(self) -> None:
         """기준값이 없고 라이브 뷰도 없으면 카메라를 닫고 기다린다."""
@@ -327,6 +364,9 @@ class Runner:
 
     def step(self) -> None:
         self.check_server()
+        if self.reason == "break":
+            self.on_break()
+            return
         if self.reason:
             self.pause(self.reason)
             return

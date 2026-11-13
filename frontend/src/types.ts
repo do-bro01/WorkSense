@@ -73,7 +73,7 @@ export interface Recommendation {
 
 export interface ModeView {
   paused: boolean
-  pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | null
+  pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | 'break' | null
   camera_mode: 'continuous' | 'interval' | null
   replay_speed: number | null
   controlled: boolean
@@ -84,7 +84,7 @@ export interface ModeView {
 // 알림 방식: 묶은 알림(행동 하나) / 따로 알림(문제마다). 평가에서 하루씩 번갈아 쓴다
 export type NotifyMode = 'combined' | 'separate'
 
-export type ControlReason = 'meeting' | 'user'
+export type ControlReason = 'meeting' | 'user' | 'break'
 
 export interface ConnectionView {
   connected: boolean

@@ -6,6 +6,7 @@
 `uv run playwright install chromium` 후 --bundled로 실행한다.
 주요 칸이 보이는지와 브라우저 콘솔 오류가 없는지 확인하고, 문제가 있으면 종료 코드 1로 끝난다.
 --control을 주면 회의 모드 버튼을 눌러 일시정지 표시를 확인하고 다시 시작으로 되돌린다.
+휴식 버튼도 눌러 휴식 표시를 확인하고 휴식 끝으로 되돌린다 (이슈 #24).
 """
 
 import argparse
@@ -61,6 +62,17 @@ def main() -> None:
                 page.get_by_role("button", name="회의 모드").wait_for(timeout=5_000)
             except Exception as exc:  # Playwright 시간 초과 등
                 missing.append(f"회의 모드 버튼 동작 ({exc.__class__.__name__})")
+            try:
+                page.get_by_role("button", name="휴식", exact=True).click()
+                page.get_by_role("button", name="휴식 끝").wait_for(timeout=5_000)
+                if "휴식 중" not in page.inner_text(".badges"):
+                    missing.append("휴식 중 배지")
+                if "편하게 쉬세요" not in page.inner_text("body"):
+                    missing.append("휴식 안내 문구")
+                page.get_by_role("button", name="휴식 끝").click()
+                page.get_by_role("button", name="휴식", exact=True).wait_for(timeout=5_000)
+            except Exception as exc:
+                missing.append(f"휴식 버튼 동작 ({exc.__class__.__name__})")
         browser.close()
 
     print(f"[check] 상태 배지: {badge.replace(chr(10), ' / ')}")

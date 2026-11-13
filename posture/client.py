@@ -29,6 +29,11 @@ class ServerApi:
             return None
         return res.json() if res.status_code == 200 else None
 
+    def set_control(self, paused: bool, reason: str | None = None) -> None:
+        """POST /api/control. 휴식 중 돌아온 것을 확인하면 휴식을 끝낼 때 쓴다."""
+        body = {"paused": paused} | ({"pause_reason": reason} if paused else {})
+        self.http.post("/api/control", json=body).raise_for_status()
+
     def latest_calibration(self) -> tuple[int, AbsoluteFeatures] | None:
         """가장 최근 기준값과 번호. 등록한 적이 없으면 None."""
         res = self.http.get("/api/calibration/latest")

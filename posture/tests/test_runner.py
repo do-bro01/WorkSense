@@ -150,3 +150,54 @@ def test_model_probs_reach_live_view_and_samples(setup, monkeypatch):
     assert ok[-1]["model"]["probs"]["neck_forward"] == 0.8
     with_model = [s for s in sent if s.get("posture_class")]
     assert with_model and with_model[-1]["label"] == "bad" and with_model[-1]["model"] == "face_shoulder"
+
+
+class SwitchDetector(FakeDetector):
+    """person이 False면 얼굴도 몸도 못 찾는다."""
+
+    person = True
+
+    def detect(self, frame):
+        return super().detect(frame) if self.person else None
+
+
+def test_break_checks_person_and_ends_when_back(setup, monkeypatch):
+    import posture.loop as loop_mod
+
+    runner, api, hub, cam, app, frames = setup
+    monkeypatch.setattr(loop_mod, "WARMUP_SEC", 0.0)
+    monkeypatch.setattr(loop_mod, "BURST_RATE", 200.0)
+    monkeypatch.setattr(main_mod, "BREAK_CHECK_SEC", 0.05)
+    det = SwitchDetector()
+    runner.detector = det
+    api.http.post("/api/control", json={"paused": True, "pause_reason": "break"})
+
+    det.person = False  # 자리를 떠났다
+    runner.check_server(force=True)
+    runner.step()
+    assert not cam.is_open  # 확인할 때만 잠깐 연다
+    assert cam.opened >= 1
+    assert frames[-1]["status"] == "paused" and frames[-1]["pause_reason"] == "break"
+    assert api.control()["paused"] is True
+
+    det.person = True  # 돌아왔다: 연속 2번 보이면 휴식을 끝낸다
+    runner.step()
+    assert api.control()["paused"] is True
+    runner.step()
+    assert api.control()["paused"] is False
+    last = app.state.db.latest_posture()
+    assert last.status.value == "paused" and last.pause_reason.value == "break"
+
+
+def test_break_does_not_end_if_never_left(setup, monkeypatch):
+    import posture.loop as loop_mod
+
+    runner, api, hub, cam, app, frames = setup
+    monkeypatch.setattr(loop_mod, "WARMUP_SEC", 0.0)
+    monkeypatch.setattr(loop_mod, "BURST_RATE", 200.0)
+    monkeypatch.setattr(main_mod, "BREAK_CHECK_SEC", 0.05)
+    api.http.post("/api/control", json={"paused": True, "pause_reason": "break"})
+    runner.check_server(force=True)
+    for _ in range(4):
+        runner.step()
+    assert api.control()["paused"] is True

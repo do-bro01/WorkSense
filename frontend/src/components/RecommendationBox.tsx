@@ -58,6 +58,11 @@ export function RecommendationBox({ context }: { context: ContextOut }) {
     label = '지금 할 일'
     main = rec.message
     sub = null
+  } else if (context.mode.paused && context.mode.pause_reason === 'break') {
+    tone = 'calm'
+    label = '휴식 중'
+    main = '편하게 쉬세요'
+    sub = '자리를 떠났다가 돌아오면 자동으로 다시 시작해요. 자리에서 쉬었다면 "휴식 끝"을 눌러 주세요.'
   } else if (context.mode.paused) {
     tone = 'notice'
     label = '일시정지'

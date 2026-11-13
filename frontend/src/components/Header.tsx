@@ -45,7 +45,8 @@ export function Header({
   if (context) {
     const { mode, recommendation, session, connections } = context
     const anyLink = connections.sensor.connected || connections.camera.connected
-    if (mode.paused) badge = { text: `일시정지 · ${PAUSE_LABELS[mode.pause_reason ?? ''] ?? ''}`, tone: 'muted' }
+    if (mode.paused && mode.pause_reason === 'break') badge = { text: '휴식 중', tone: 'good' }
+    else if (mode.paused) badge = { text: `일시정지 · ${PAUSE_LABELS[mode.pause_reason ?? ''] ?? ''}`, tone: 'muted' }
     else if (mode.replay_speed && !anyLink) badge = { text: '재생 끝', tone: 'muted' }
     else if (!session.active) badge = { text: '자리 비움', tone: 'muted' }
     else if (session.on_break) badge = { text: '휴식 중', tone: 'good' }

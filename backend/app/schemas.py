@@ -73,8 +73,9 @@ PROBS_SUM_TOLERANCE = 0.01
 class PauseReason(str, Enum):
     meeting = "meeting"
     screen_locked = "screen_locked"
-    user = "user"
+    user = "user"  # 예전 "일시정지" 버튼. 대시보드에서는 더 쓰지 않지만 API는 받는다
     camera_unavailable = "camera_unavailable"
+    break_ = "break"  # 휴식 버튼 (이슈 #24). 자리 비움으로 센다
 
 
 class PostureFeatures(_Strict):
@@ -409,6 +410,7 @@ class ControlReason(str, Enum):
 
     meeting = "meeting"
     user = "user"
+    break_ = "break"
 
 
 class ControlIn(_Strict):
