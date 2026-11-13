@@ -732,3 +732,4 @@ footer { margin-top: 16px; color: var(--ink-faint); font-size: 12px; }
 @media (max-width: 640px) {
   .setting { flex-direction: column; align-items: flex-start; }
 }
+.collect-tip { padding: 10px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--fresh-air) 16%, transparent); color: var(--ink) !important; font-size: 15px !important; font-weight: 700; }
