@@ -13,10 +13,9 @@ import math
 import numpy as np
 
 from posture.features import MIN_VISIBILITY, PITCH_SIGN, AbsoluteFeatures, Landmarks, Point, to_relative
+from posture.poses import BAD_CLASSES, CLASSES  # noqa: F401  (모델 쪽에서 함께 쓴다)
 
 INPUT_VERSION = 1
-CLASSES = ("good", "closer", "neck_forward", "slouch", "looking_down")
-BAD_CLASSES = ("neck_forward", "slouch")
 
 # MediaPipe Face Landmarker 얼굴 윤곽(FACE_OVAL) 36점. 모델 입력이 바뀌지 않도록 번호를 고정해 둔다
 FACE_OVAL = (
