@@ -31,6 +31,7 @@ from backend.app.config import (
 )
 from backend.app.database.db import Database
 from backend.app.notify import Sender, sender_from_env
+from backend.app.schemas import SettingsOut
 from backend.app.screen_lock import ScreenLockMonitor, monitor_from_env
 from backend.app.services.context import ContextService
 from backend.app.services.environment import EnvironmentMonitor
@@ -72,6 +73,16 @@ def create_app(
     environment = EnvironmentMonitor(load_environment_rules(environment_config), reset_after_sec=sensor_stale_sec)
     environment.replay(db.sensors_since(now - ENVIRONMENT_REPLAY))
     posture = PostureMonitor(*load_posture_rule(posture_config))
+    rule = posture.tracker.rule
+    # 설정 화면 값 (없으면 yaml 값). 재생 전에 적용해야 복원한 상태가 같은 기준으로 계산된다
+    saved = db.load_settings()
+    settings = SettingsOut(
+        posture_warning_after_sec=int(rule.warning_after_sec),
+        looking_down_caution_min=int(rule.looking_down.caution_after_min),
+    )
+    if saved:
+        settings = SettingsOut(**(settings.model_dump(exclude={"updated_at"}) | saved[0]), updated_at=saved[1])
+    posture.apply_settings(settings.posture_warning_after_sec, settings.looking_down_caution_min)
     session = SessionMonitor(load_session_rule(session_config), db)
     for sample in db.postures_since(now - POSTURE_REPLAY):
         state, bad = posture.update(sample)
@@ -81,6 +92,7 @@ def create_app(
     app.state.db = db
     app.state.environment = environment
     app.state.posture = posture
+    app.state.settings = settings
     app.state.session = session
     app.state.sensor_stale_sec = sensor_stale_sec
     # 일시정지는 메모리에만 둔다. 서버를 다시 켜면 풀린다

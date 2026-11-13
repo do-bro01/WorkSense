@@ -201,3 +201,11 @@ def test_break_does_not_end_if_never_left(setup, monkeypatch):
     for _ in range(4):
         runner.step()
     assert api.control()["paused"] is True
+
+
+def test_camera_settings_from_server_switch_mode(setup):
+    runner, api, hub, cam, app, frames = setup
+    api.http.put("/api/settings", json={"posture_warning_after_sec": 30, "looking_down_caution_min": 20, "camera_mode": "interval", "camera_interval_sec": 5})
+    runner.check_server(force=True)
+    assert runner.mode == "interval" and runner.args.interval == 5
+    assert runner.throttle.period == 5

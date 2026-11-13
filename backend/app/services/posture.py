@@ -1,5 +1,6 @@
 """자세 샘플을 받아 자세 상태를 갱신한다."""
 
+from dataclasses import replace
 from datetime import datetime
 
 from backend.app.analysis.posture import PostureRule, PostureTracker, is_bad_sample
@@ -15,6 +16,15 @@ class PostureMonitor:
         """샘플을 반영하고 (갱신된 자세 상태, 이 샘플이 나쁜 자세인지)를 돌려준다."""
         self.tracker.update(sample)
         return self.tracker.state, is_bad_sample(sample, self.tracker.rule.classify)
+
+    def apply_settings(self, warning_after_sec: float, looking_down_caution_min: float) -> None:
+        """설정 화면 값으로 판정 기준을 바꾼다. 지금까지 센 시간은 그대로 두고 기준만 바꾼다."""
+        rule = self.tracker.rule
+        self.tracker.rule = replace(
+            rule,
+            warning_after_sec=warning_after_sec,
+            looking_down=replace(rule.looking_down, caution_after_min=looking_down_caution_min),
+        )
 
     def is_stale(self, now: datetime) -> bool:
         last = self.tracker.last_at

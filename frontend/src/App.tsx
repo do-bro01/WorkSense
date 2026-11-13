@@ -10,6 +10,7 @@ import { useTheme } from './useTheme'
 import { useHashRoute } from './useHashRoute'
 import { PosturePage } from './pages/PosturePage'
 import { CollectPage } from './pages/CollectPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 const TREND_MINUTES = 60
 
@@ -74,6 +75,7 @@ export default function App() {
       {error && <p className="error">서버에 연결할 수 없습니다: {error}</p>}
       {route === '/posture' && <PosturePage context={context} />}
       {route === '/collect' && <CollectPage />}
+      {route === '/settings' && <SettingsPage />}
       {route === '/' && context && <Dashboard context={context} refresh={refresh} />}
       {context && (
         <footer>

@@ -113,6 +113,12 @@ CREATE TABLE IF NOT EXISTS interventions (
 );
 CREATE INDEX IF NOT EXISTS idx_interventions_issued_at ON interventions (issued_at);
 
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS notify_mode_changes (
     id INTEGER PRIMARY KEY,
     changed_at TEXT NOT NULL,
@@ -458,6 +464,19 @@ class Database:
     def get_intervention(self, intervention_id: int) -> InterventionRecord | None:
         rows = self._query("SELECT * FROM interventions WHERE id = ?", (intervention_id,))
         return self._intervention_row(rows[0]) if rows else None
+
+    # ---------- 설정 화면 ----------
+
+    def load_settings(self) -> tuple[dict, datetime] | None:
+        rows = self._query("SELECT value, updated_at FROM settings WHERE key = 'settings'")
+        return (json.loads(rows[0]["value"]), _dt(rows[0]["updated_at"])) if rows else None
+
+    def save_settings(self, value: dict, at: datetime) -> None:
+        self._write(
+            "INSERT INTO settings (key, value, updated_at) VALUES ('settings', ?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            (json.dumps(value), _iso(at)),
+        )
 
     # ---------- 알림 방식 (평가) ----------
 

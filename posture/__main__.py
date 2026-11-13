@@ -157,12 +157,27 @@ class Runner:
         if self.analyzer is None or found[0] != self.analyzer.calibration_id:
             self.use_baseline(*found)
 
+    def apply_camera_settings(self, control: dict | None) -> None:
+        """설정 화면에서 카메라 모드·간격을 골랐으면 따른다. 고르지 않았으면 실행 인자(OS 기본값)를 그대로 쓴다."""
+        if not control or not control.get("camera_mode"):
+            return
+        mode, interval = control["camera_mode"], control.get("camera_interval_sec") or self.args.interval
+        if mode == self.mode and interval == self.args.interval:
+            return
+        print(f"[{TAG}] 설정에 따라 {'계속 켜기' if mode == 'continuous' else f'가끔 켜기({interval}초 간격)'}로 바꿉니다.")
+        self.mode, self.args.interval = mode, interval
+        if self.analyzer is not None:
+            self.analyzer = Analyzer(self.analyzer.calibration_id, self.analyzer.baseline, mode)
+        self.throttle.period = self._send_period()
+
     def check_server(self, force: bool = False) -> None:
         """CONTROL_SEC마다 기준값과 일시정지 상태를 읽는다. 서버가 꺼져 있으면 일시정지가 아닌 것으로 본다."""
         if not force and time.monotonic() - self.checked < CONTROL_SEC:
             return
         self.checked = time.monotonic()
-        self.reason = pause_reason(self.api.control())
+        control = self.api.control()
+        self.reason = pause_reason(control)
+        self.apply_camera_settings(control)
         if self.analyzer is None:
             self.reload_baseline()
 

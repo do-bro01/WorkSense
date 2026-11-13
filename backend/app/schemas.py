@@ -5,7 +5,7 @@
 """
 
 from enum import Enum
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -446,3 +446,21 @@ class ControlOut(_Strict):
     since: AwareDatetime | None = None
     until: AwareDatetime | None = Field(default=None, description="자동으로 풀리는 시각")
     screen_locked: bool = Field(default=False, description="화면이 잠겨 있다. 자세 분석은 카메라를 닫고 paused/screen_locked를 보낸다")
+    camera_mode: CameraMode | None = Field(default=None, description="설정 화면에서 고른 카메라 모드. null이면 자세 분석의 기본값(OS별)")
+    camera_interval_sec: int | None = Field(default=None, description="설정 화면에서 고른 가끔 켜기 간격(초)")
+
+
+# ---------- 대시보드 ↔ 서버: /api/settings (설계 2026-11-13 6.9) ----------
+
+
+class SettingsIn(_Strict):
+    """설정 화면. 정해진 값만 받는다."""
+
+    posture_warning_after_sec: Literal[30, 60, 120] = Field(default=30, description="나쁜 자세가 이만큼 이어지면 WARNING")
+    looking_down_caution_min: Literal[10, 20, 30] = Field(default=20, description="아래 보기가 이만큼 이어지면 권고")
+    camera_mode: CameraMode | None = Field(default=None, description="null이면 OS 기본값 (맥 계속 켜기, 윈도우 가끔 켜기)")
+    camera_interval_sec: Literal[5, 10, 30] = Field(default=10, description="가끔 켜기 간격")
+
+
+class SettingsOut(SettingsIn):
+    updated_at: AwareDatetime | None = None

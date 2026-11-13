@@ -58,7 +58,15 @@ def test_pausing_again_restarts_timer():
 
 def test_control_starts_not_paused(client):
     body = client.get("/api/control").json()
-    assert body == {"paused": False, "pause_reason": None, "since": None, "until": None, "screen_locked": False}
+    assert body == {
+        "paused": False,
+        "pause_reason": None,
+        "since": None,
+        "until": None,
+        "screen_locked": False,
+        "camera_mode": None,  # 설정 화면에서 고르지 않으면 자세 분석의 OS 기본값
+        "camera_interval_sec": None,
+    }
 
 
 def test_meeting_mode_shows_in_context(client, clock):

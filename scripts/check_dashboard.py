@@ -8,6 +8,7 @@
 --control을 주면 회의 모드 버튼을 눌러 일시정지 표시를 확인하고 다시 시작으로 되돌린다.
 휴식 버튼도 눌러 휴식 표시를 확인하고 휴식 끝으로 되돌린다 (이슈 #24).
 --respond를 주면 권고가 나올 때까지 기다렸다가 "왜?"를 펼치고 "10분 뒤에"로 권고를 내린다.
+--settings를 주면 설정 화면에서 경고 시간을 1분으로 바꿔 저장되는지 보고 30초로 되돌린다.
 """
 
 import argparse
@@ -28,6 +29,7 @@ def main() -> None:
     parser.add_argument("--expect", action="append", default=[], help="화면에 있어야 하는 글자 (여러 번 가능)")
     parser.add_argument("--control", action="store_true", help="회의 모드 켜기·다시 시작 버튼도 확인")
     parser.add_argument("--respond", action="store_true", help="권고의 왜?·10분 뒤에 버튼도 확인 (권고가 나와야 함)")
+    parser.add_argument("--settings", action="store_true", help="설정 화면 저장 확인")
     args = parser.parse_args()
 
     errors: list[str] = []
@@ -89,6 +91,20 @@ def main() -> None:
                 page.get_by_role("button", name="왜?").wait_for(state="detached", timeout=5_000)
             except Exception as exc:
                 missing.append(f"권고 반응 버튼 ({exc.__class__.__name__})")
+        if args.settings:
+            try:
+                page.get_by_role("link", name="설정").click()
+                page.get_by_role("radio", name="1분").click()
+                page.get_by_text("저장했어요").wait_for(timeout=5_000)
+                saved = page.evaluate("() => fetch('/api/settings').then(r => r.json())")
+                if saved["posture_warning_after_sec"] != 60:
+                    missing.append(f"설정 저장 ({saved})")
+                if args.screenshot:
+                    page.screenshot(path=str(args.screenshot.with_stem(args.screenshot.stem + "_settings")), full_page=True)
+                page.get_by_role("radio", name="30초").click()
+                page.wait_for_timeout(500)
+            except Exception as exc:
+                missing.append(f"설정 화면 ({exc.__class__.__name__})")
         browser.close()
 
     print(f"[check] 상태 배지: {badge.replace(chr(10), ' / ')}")
