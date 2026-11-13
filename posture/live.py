@@ -28,6 +28,37 @@ PING_SEC = 15.0  # 새 메시지가 없을 때 연결 유지용 주석을 보내
 BACKLOG = 64  # 느린 시청자를 위해 남겨 두는 최근 메시지 수
 
 
+def _r(v: float) -> float:
+    return round(float(v), 4)
+
+
+def frame_payload(
+    t: datetime,
+    status: str,
+    lm: Landmarks | None,
+    features: dict | None,
+    baseline: AbsoluteFeatures | None,
+    *,
+    model: dict | None = None,
+    pause_reason: str | None = None,
+) -> dict:
+    """SSE frame 이벤트 내용. 점 좌표는 정규화(0~1), features는 기준 대비 값(to_relative)이다.
+
+    기준값이 아직 없을 때(waiting_calibration)도 점은 보내서, 등록 전에 자기 모습을 확인할 수 있게 한다.
+    """
+    return {
+        "t": t.isoformat(),
+        "status": status,
+        "pause_reason": pause_reason,
+        "image": {"w": lm.image_width, "h": lm.image_height} if lm is not None else None,
+        "face": [[_r(c) for c in p] for p in lm.face_mesh] if lm is not None and lm.face_mesh else None,
+        "pose": [[_r(c) for c in p] for p in lm.pose_points] if lm is not None and lm.pose_points else None,
+        "features": features,
+        "baseline": {k: _r(v) for k, v in baseline.as_baseline().items()} if baseline is not None else None,
+        "model": model,
+    }
+
+
 class LiveHub:
     """분석 루프와 HTTP 스레드가 함께 쓰는 상태. 모든 접근은 잠금 안에서 한다."""
 
