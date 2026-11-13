@@ -55,7 +55,10 @@ CREATE TABLE IF NOT EXISTS posture_readings (
     label TEXT,
     pause_reason TEXT,
     calibration_id INTEGER,
-    head_top_ratio REAL
+    head_top_ratio REAL,
+    posture_class TEXT,
+    class_probs TEXT,
+    model TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_posture_captured_at ON posture_readings (captured_at);
 
@@ -110,6 +113,12 @@ CREATE TABLE IF NOT EXISTS interventions (
 );
 CREATE INDEX IF NOT EXISTS idx_interventions_issued_at ON interventions (issued_at);
 
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS notify_mode_changes (
     id INTEGER PRIMARY KEY,
     changed_at TEXT NOT NULL,
@@ -158,6 +167,8 @@ class Database:
             ("notify_mode", "TEXT NOT NULL DEFAULT 'combined'"),
             ("inappropriate", "INTEGER NOT NULL DEFAULT 0"),
             ("feedback_at", "TEXT"),
+            ("user_response", "TEXT"),  # 대시보드 반응 버튼 (했어요 / 10분 뒤에)
+            ("user_response_at", "TEXT"),
         ):
             if name not in have:
                 self._conn.execute(f"ALTER TABLE interventions ADD COLUMN {name} {ddl}")
@@ -174,6 +185,11 @@ class Database:
 
         if "head_top_ratio" not in columns("posture_readings"):
             self._conn.execute("ALTER TABLE posture_readings ADD COLUMN head_top_ratio REAL")
+        # 형식 v1.3: 자세 모델 결과. 서버를 다시 켤 때 아래 보기 시간과 나쁜 자세 종류를 복원하는 데 쓴다
+        have = columns("posture_readings")
+        for name in ("posture_class", "class_probs", "model"):
+            if name not in have:
+                self._conn.execute(f"ALTER TABLE posture_readings ADD COLUMN {name} TEXT")
         old = columns("calibrations")
         if old and "head_top" not in old:
             last_id = self._conn.execute("SELECT MAX(id) FROM calibrations").fetchone()[0]
@@ -253,8 +269,8 @@ class Database:
         self._write(
             "INSERT INTO posture_readings (captured_at, received_at, status, camera_mode, "
             + ", ".join(FEATURE_COLUMNS)
-            + ", bad_prob, label, pause_reason, calibration_id) VALUES ("
-            + ", ".join("?" * (len(FEATURE_COLUMNS) + 8))
+            + ", bad_prob, label, pause_reason, calibration_id, posture_class, class_probs, model) VALUES ("
+            + ", ".join("?" * (len(FEATURE_COLUMNS) + 11))
             + ")",
             (
                 _iso(sample.captured_at),
@@ -266,6 +282,9 @@ class Database:
                 sample.label.value if sample.label else None,
                 sample.pause_reason.value if sample.pause_reason else None,
                 sample.calibration_id,
+                sample.posture_class.value if sample.posture_class else None,
+                json.dumps({k.value: v for k, v in sample.class_probs.items()}) if sample.class_probs else None,
+                sample.model.value if sample.model else None,
             ),
         )
 
@@ -284,6 +303,9 @@ class Database:
             label=row["label"],
             pause_reason=row["pause_reason"],
             calibration_id=row["calibration_id"],
+            posture_class=row["posture_class"],
+            class_probs=json.loads(row["class_probs"]) if row["class_probs"] else None,
+            model=row["model"],
         )
 
     def postures_between(self, start: datetime, end: datetime) -> list[PostureSampleIn]:
@@ -429,6 +451,33 @@ class Database:
             self._conn.commit()
             return cur.rowcount > 0
 
+    def set_intervention_response(self, intervention_id: int, response: str, at: datetime) -> bool:
+        """반응 버튼(했어요 / 10분 뒤에). 그 권고가 없으면 False. 자동 판단(outcome)은 따로 남는다."""
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE interventions SET user_response = ?, user_response_at = ? WHERE id = ?",
+                (response, _iso(at), intervention_id),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def get_intervention(self, intervention_id: int) -> InterventionRecord | None:
+        rows = self._query("SELECT * FROM interventions WHERE id = ?", (intervention_id,))
+        return self._intervention_row(rows[0]) if rows else None
+
+    # ---------- 설정 화면 ----------
+
+    def load_settings(self) -> tuple[dict, datetime] | None:
+        rows = self._query("SELECT value, updated_at FROM settings WHERE key = 'settings'")
+        return (json.loads(rows[0]["value"]), _dt(rows[0]["updated_at"])) if rows else None
+
+    def save_settings(self, value: dict, at: datetime) -> None:
+        self._write(
+            "INSERT INTO settings (key, value, updated_at) VALUES ('settings', ?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            (json.dumps(value), _iso(at)),
+        )
+
     # ---------- 알림 방식 (평가) ----------
 
     def set_notify_mode(self, mode: str, at: datetime) -> None:
@@ -463,14 +512,23 @@ class Database:
         by_action = {r["action"]: _dt(r["last"]) for r in rows}
         return by_action, max(by_action.values(), default=None)
 
-    def decided_outcomes(self, limit: int = 500) -> list[tuple[str, str]]:
-        """판단이 끝난 (권고, 결과)를 오래된 순으로. 연속 무시 횟수 복원에 쓴다."""
+    def decided_outcomes(self, limit: int = 500) -> list[tuple[str, str, str | None]]:
+        """판단이 끝난 (권고, 결과, 반응 버튼)을 오래된 순으로. 연속 무시 횟수 복원에 쓴다."""
         rows = self._query(
-            "SELECT action, outcome FROM (SELECT action, outcome, issued_at, id FROM interventions"
+            "SELECT action, outcome, user_response FROM (SELECT action, outcome, user_response, issued_at, id FROM interventions"
             " WHERE outcome != 'pending' ORDER BY issued_at DESC, id DESC LIMIT ?) ORDER BY issued_at, id",
             (limit,),
         )
-        return [(r["action"], r["outcome"]) for r in rows]
+        return [(r["action"], r["outcome"], r["user_response"]) for r in rows]
+
+    def user_responses(self, ids: list[int]) -> dict[int, str]:
+        if not ids:
+            return {}
+        rows = self._query(
+            f"SELECT id, user_response FROM interventions WHERE user_response IS NOT NULL AND id IN ({','.join('?' * len(ids))})",
+            tuple(ids),
+        )
+        return {r["id"]: r["user_response"] for r in rows}
 
     @staticmethod
     def _intervention_row(r: sqlite3.Row) -> InterventionRecord:
@@ -485,6 +543,8 @@ class Database:
             outcome_at=_dt(r["outcome_at"]) if r["outcome_at"] else None,
             notify_mode=r["notify_mode"],
             inappropriate=bool(r["inappropriate"]),
+            user_response=r["user_response"],
+            user_response_at=_dt(r["user_response_at"]) if r["user_response_at"] else None,
         )
 
     def recent_interventions(self, limit: int) -> list[InterventionRecord]:

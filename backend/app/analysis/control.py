@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 @dataclass(frozen=True)
 class ControlState:
     paused: bool = False
-    reason: str | None = None  # "meeting" | "user"
+    reason: str | None = None  # "meeting" | "user" | "break"
     since: datetime | None = None
     until: datetime | None = None  # 이 시각에 자동으로 풀린다. None이면 자동 해제 없음
 

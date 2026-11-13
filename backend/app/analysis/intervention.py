@@ -30,7 +30,14 @@ class PendingIntervention:
 
 def _followed(p: PendingIntervention, sit: Situation, cfg: InterventionConfig) -> bool:
     action = p.action
-    if action in ("take_break", "take_break_and_ventilate"):
+    if action == "take_break_and_ventilate":
+        if sit.on_break or sit.break_count > p.baseline.break_count:
+            return True
+        # 창문만 열고 자리로 돌아와 자세를 고친 경우도 따른 것으로 본다
+        before, now = p.baseline.co2_ppm, sit.co2_ppm
+        dropped = before is not None and now is not None and before - now >= cfg.co2_drop_ppm
+        return dropped and sit.posture_state == "good"
+    if action == "take_break":
         return sit.on_break or sit.break_count > p.baseline.break_count
     if action == "ventilate":
         if sit.co2_state != "ventilate":
@@ -39,6 +46,8 @@ def _followed(p: PendingIntervention, sit: Situation, cfg: InterventionConfig) -
         return before is not None and now is not None and before - now >= cfg.co2_drop_ppm
     if action == "fix_posture":
         return sit.posture_state == "good"
+    if action == "look_up":
+        return sit.looking_down_minutes == 0  # 아래 보기 시간이 초기화됐다 (30초 넘게 고개를 들었다)
     if action == "turn_on_light":
         return sit.light_state == "ok"
     if action in ("cool_down", "warm_up"):
@@ -63,7 +72,12 @@ class IgnorePenalty:
     cfg: InterventionConfig
     streak: dict[str, int] = field(default_factory=dict)
 
-    def record(self, action: str, outcome: str) -> None:
+    def record(self, action: str, outcome: str, user_response: str | None = None) -> None:
+        """user_response: '했어요'(done)는 따른 것으로, '10분 뒤에'(snooze)는 세지 않는다."""
+        if user_response == "snooze":
+            return
+        if user_response == "done":
+            outcome = FOLLOWED
         if outcome == FOLLOWED:
             self.streak[action] = 0
         elif outcome == IGNORED:

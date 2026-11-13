@@ -7,3 +7,8 @@ POSES = {
     "head_down": "고개 숙이기",
     "slouch": "상체 전체 숙이기",
 }
+
+# 자세 모델이 구별하는 자세 5가지 (설계 2026-11-13). 나쁜 자세는 목 빼기와 상체 숙이기다.
+# 아래 보기(필기·읽기)는 작업의 일부라 바로 나쁜 자세로 보지 않는다.
+CLASSES = ("good", "closer", "neck_forward", "slouch", "looking_down")
+BAD_CLASSES = ("neck_forward", "slouch")

@@ -1,6 +1,7 @@
 """가짜 자세 분석 프로세스. 웹캠 대신 docs/데이터형식.md 2번 형식으로 분석 결과를 보낸다.
 
     uv run python scripts/mock_posture.py --interval 1
+    uv run python scripts/mock_posture.py --live      # 라이브 뷰(127.0.0.1:8001)도 흉내 낸다 (scripts/mock_live.py)
 
 바른 자세 구간과 나쁜 자세 구간을 번갈아 보내고, 가끔 자리를 비운 것처럼 no_person을 보낸다.
 대시보드에서 회의 모드·일시정지를 켜거나 화면이 잠기면 (GET /api/control) 실제 자세 분석 프로세스처럼 paused를 보낸다.
@@ -41,10 +42,17 @@ def sample(bad: bool) -> dict:
             "shoulder_height_ratio": round(random.gauss(1.03 if bad else 1.0, 0.01), 3),
             "shoulder_tilt_delta_deg": round(random.gauss(0, 1.5), 1),
         }
+    # 학습한 자세 모델의 결과처럼 (데이터형식 v1.3). 나쁜 자세 구간은 목 빼기
+    cls = "neck_forward" if prob >= 0.5 else "good"
+    probs = {"good": 0.02, "closer": 0.02, "neck_forward": 0.02, "slouch": 0.02, "looking_down": 0.02}
+    probs[cls] = 0.92
     return {
         "features": features,
         "bad_prob": round(prob, 2),
         "label": "bad" if prob >= 0.5 else "good",
+        "posture_class": cls,
+        "class_probs": probs,
+        "model": "face_shoulder" if "neck_ratio" in features else "face",
     }
 
 
@@ -68,7 +76,13 @@ def main() -> None:
     parser.add_argument("--phase", type=float, default=240.0, help="바른/나쁜 자세 구간 길이(초)")
     parser.add_argument("--mode", choices=["continuous", "interval"], default="continuous")
     parser.add_argument("--count", type=int, default=0, help="보낼 횟수 (0이면 계속)")
+    parser.add_argument("--live", action="store_true", help="대시보드 '자세 보기'용 가짜 라이브 뷰 서버도 띄움")
+    parser.add_argument("--live-port", type=int, default=8001)
     args = parser.parse_args()
+    if args.live:
+        from mock_live import run_live
+
+        run_live(args.live_port)
 
     started = time.monotonic()
     sent = 0

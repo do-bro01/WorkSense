@@ -1,3 +1,5 @@
+import type { PostureClass } from './live/types'
+
 // GET /api/context/current 응답 형식.
 // 기준은 backend/app/schemas.py의 ContextOut이고, 설명은 docs/데이터형식.md 4번에 있다.
 
@@ -31,6 +33,12 @@ export interface PostureView {
   since: string | null
   bad_minutes: number
   features: PostureFeatures | null
+  // 학습한 자세 모델이 있을 때 (데이터형식 v1.3)
+  kind?: PostureClass | null
+  bad_kind?: PostureClass | null
+  looking_down_minutes?: number
+  class_probs?: Partial<Record<PostureClass, number>> | null
+  model?: 'face' | 'face_shoulder' | null
 }
 
 export interface SessionView {
@@ -48,7 +56,7 @@ export interface SessionView {
 }
 
 export interface Issue {
-  type: 'posture' | 'co2' | 'temperature' | 'humidity' | 'light' | 'sitting'
+  type: 'posture' | 'co2' | 'temperature' | 'humidity' | 'light' | 'sitting' | 'looking_down'
   severity: 'caution' | 'warning' | 'bad'
   state: string | null
   since_min: number
@@ -61,11 +69,14 @@ export interface Recommendation {
   reasons: string[]
   issued_at: string
   cooldown_until: string | null
+  intervention_id?: number | null
+  rule_id?: string | null
+  separate_messages?: string[]
 }
 
 export interface ModeView {
   paused: boolean
-  pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | null
+  pause_reason: 'meeting' | 'screen_locked' | 'user' | 'camera_unavailable' | 'break' | null
   camera_mode: 'continuous' | 'interval' | null
   replay_speed: number | null
   controlled: boolean
@@ -76,7 +87,7 @@ export interface ModeView {
 // 알림 방식: 묶은 알림(행동 하나) / 따로 알림(문제마다). 평가에서 하루씩 번갈아 쓴다
 export type NotifyMode = 'combined' | 'separate'
 
-export type ControlReason = 'meeting' | 'user'
+export type ControlReason = 'meeting' | 'user' | 'break'
 
 export interface ConnectionView {
   connected: boolean
@@ -142,4 +153,6 @@ export interface InterventionRecord {
   outcome_at: string | null
   notify_mode: NotifyMode
   inappropriate: boolean
+  user_response?: 'done' | 'snooze' | null
+  user_response_at?: string | null
 }

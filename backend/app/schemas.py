@@ -5,7 +5,7 @@
 """
 
 from enum import Enum
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -52,11 +52,30 @@ class SampleLabel(str, Enum):
     bad = "bad"
 
 
+class PostureClass(str, Enum):
+    """자세 모델이 구별하는 자세 5가지 (설계 2026-11-13). 나쁜 자세는 neck_forward, slouch다."""
+
+    good = "good"
+    closer = "closer"
+    neck_forward = "neck_forward"
+    slouch = "slouch"
+    looking_down = "looking_down"
+
+
+class PostureModel(str, Enum):
+    face = "face"  # 얼굴 점만 (어깨가 안 보일 때)
+    face_shoulder = "face_shoulder"
+
+
+PROBS_SUM_TOLERANCE = 0.01
+
+
 class PauseReason(str, Enum):
     meeting = "meeting"
     screen_locked = "screen_locked"
-    user = "user"
+    user = "user"  # 예전 "일시정지" 버튼. 대시보드에서는 더 쓰지 않지만 API는 받는다
     camera_unavailable = "camera_unavailable"
+    break_ = "break"  # 휴식 버튼 (이슈 #24). 자리 비움으로 센다
 
 
 class PostureFeatures(_Strict):
@@ -94,14 +113,24 @@ class PostureSampleIn(_Strict):
     label: SampleLabel | None = None
     pause_reason: PauseReason | None = Field(default=None, description="status가 paused일 때만")
     calibration_id: int | None = Field(default=None, ge=1, description="특징값 계산에 쓴 기준값 번호")
+    # 학습한 자세 모델의 결과 (데이터형식 v1.3). 모델이 없으면 보내지 않는다
+    posture_class: PostureClass | None = Field(default=None, description="확률이 가장 높은 자세")
+    class_probs: dict[PostureClass, float] | None = Field(default=None, description="자세 5가지 확률. 합은 1")
+    model: PostureModel | None = Field(default=None, description="판정에 쓴 모델 (얼굴 / 얼굴+어깨)")
 
     @model_validator(mode="after")
     def _fields_match_status(self) -> Self:
+        model_fields = (self.posture_class, self.class_probs, self.model)
         if self.status is PostureStatus.ok:
             if self.features is None:
                 raise ValueError("status가 ok이면 features가 있어야 한다")
-        elif any(v is not None for v in (self.features, self.bad_prob, self.label)):
-            raise ValueError("status가 ok가 아니면 features, bad_prob, label을 보내지 않는다")
+        elif any(v is not None for v in (self.features, self.bad_prob, self.label, *model_fields)):
+            raise ValueError("status가 ok가 아니면 features, bad_prob, label, 모델 결과를 보내지 않는다")
+        if self.class_probs is not None:
+            if any(not 0 <= p <= 1 for p in self.class_probs.values()):
+                raise ValueError("class_probs의 확률은 0~1이어야 한다")
+            if abs(sum(self.class_probs.values()) - 1) > PROBS_SUM_TOLERANCE:
+                raise ValueError("class_probs의 합은 1이어야 한다")
         if (self.status is PostureStatus.paused) != (self.pause_reason is not None):
             raise ValueError("pause_reason은 status가 paused일 때만, 반드시 함께 보낸다")
         return self
@@ -182,6 +211,7 @@ class IssueType(str, Enum):
     humidity = "humidity"
     light = "light"
     sitting = "sitting"
+    looking_down = "looking_down"  # 학습한 자세 모델이 있을 때만
 
 
 class EnvironmentView(_Strict):
@@ -202,6 +232,12 @@ class PostureView(_Strict):
     since: AwareDatetime | None = Field(default=None, description="현재 상태가 된 시각")
     bad_minutes: float = Field(default=0, description="나쁜 자세로 보낸 누적 분")
     features: PostureFeatures | None = None
+    # 학습한 자세 모델이 있을 때 (데이터형식 v1.3)
+    kind: PostureClass | None = Field(default=None, description="마지막 샘플의 자세 종류")
+    bad_kind: PostureClass | None = Field(default=None, description="이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)")
+    looking_down_minutes: float = Field(default=0, description="아래 보기가 이어진 분")
+    class_probs: dict[PostureClass, float] | None = None
+    model: PostureModel | None = None
 
 
 class SessionView(_Strict):
@@ -243,6 +279,9 @@ class Recommendation(_Strict):
     reasons: list[str] = []
     issued_at: AwareDatetime
     cooldown_until: AwareDatetime | None = None
+    intervention_id: int | None = Field(default=None, description="개입 로그 번호. 반응 버튼(POST /api/interventions/{id}/response)에 쓴다")
+    rule_id: str | None = Field(default=None, description="이 권고를 만든 규칙 (backend/config/context.yaml)")
+    separate_messages: list[str] = Field(default=[], description="묶은 권고일 때, 따로 알렸다면 냈을 권고 문구들")
 
 
 class NotifyMode(str, Enum):
@@ -336,6 +375,15 @@ class InterventionFeedbackIn(_Strict):
     inappropriate: bool = Field(description="부적절한 알림이었다고 표시. false로 다시 보내면 표시를 지운다")
 
 
+class UserResponse(str, Enum):
+    done = "done"  # 했어요
+    snooze = "snooze"  # 10분 뒤에
+
+
+class InterventionResponseIn(_Strict):
+    response: UserResponse
+
+
 class InterventionRecord(_Strict):
     id: int
     issued_at: AwareDatetime
@@ -347,6 +395,8 @@ class InterventionRecord(_Strict):
     outcome_at: AwareDatetime | None = None
     notify_mode: NotifyMode = NotifyMode.combined
     inappropriate: bool = False
+    user_response: UserResponse | None = Field(default=None, description="대시보드 반응 버튼 (자동 판단 outcome과 따로 남긴다)")
+    user_response_at: AwareDatetime | None = None
 
 
 class OutcomeCounts(_Strict):
@@ -374,6 +424,7 @@ class ControlReason(str, Enum):
 
     meeting = "meeting"
     user = "user"
+    break_ = "break"
 
 
 class ControlIn(_Strict):
@@ -395,3 +446,27 @@ class ControlOut(_Strict):
     since: AwareDatetime | None = None
     until: AwareDatetime | None = Field(default=None, description="자동으로 풀리는 시각")
     screen_locked: bool = Field(default=False, description="화면이 잠겨 있다. 자세 분석은 카메라를 닫고 paused/screen_locked를 보낸다")
+    camera_mode: CameraMode | None = Field(default=None, description="설정 화면에서 고른 카메라 모드. null이면 자세 분석의 기본값(OS별)")
+    camera_interval_sec: int | None = Field(default=None, description="설정 화면에서 고른 가끔 켜기 간격(초)")
+
+
+# ---------- 대시보드 ↔ 서버: /api/settings (설계 2026-11-13 6.9) ----------
+
+
+class SettingsIn(_Strict):
+    """설정 화면. 정해진 값만 받는다."""
+
+    posture_warning_after_sec: Literal[30, 60, 120] = Field(default=30, description="나쁜 자세가 이만큼 이어지면 WARNING")
+    looking_down_caution_min: Literal[10, 20, 30] = Field(default=20, description="아래 보기가 이만큼 이어지면 권고")
+    camera_mode: CameraMode | None = Field(default=None, description="null이면 OS 기본값 (맥 계속 켜기, 윈도우 가끔 켜기)")
+    camera_interval_sec: Literal[5, 10, 30] = Field(default=10, description="가끔 켜기 간격")
+
+
+class SettingsOut(_Strict):
+    """지금 쓰는 값. 설정 화면에서 바꾸지 않았으면 yaml 값이라 선택지 밖일 수 있다 (예: 45초)."""
+
+    posture_warning_after_sec: float
+    looking_down_caution_min: float
+    camera_mode: CameraMode | None = None
+    camera_interval_sec: int = 10
+    updated_at: AwareDatetime | None = None

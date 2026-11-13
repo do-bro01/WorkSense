@@ -25,3 +25,6 @@ esp32/include/secrets.h
 
 # 로컬 데이터 (SQLite 파일과 WAL 파일)
 data/
+
+# 브레인스토밍 시안 서버 (docs/superpowers/specs/에 필요한 시안만 옮겨 커밋한다)
+.superpowers/

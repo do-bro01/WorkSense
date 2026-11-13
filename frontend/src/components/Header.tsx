@@ -1,6 +1,7 @@
 import type { ContextOut } from '../types'
 import { PAUSE_LABELS } from '../format'
 import type { Theme } from '../useTheme'
+import type { Route } from '../useHashRoute'
 import { ControlButtons } from './ControlButtons'
 
 function SunIcon() {
@@ -20,23 +21,33 @@ function MoonIcon() {
   )
 }
 
+const NAV: [Route, string][] = [
+  ['/', '대시보드'],
+  ['/posture', '자세 보기'],
+  ['/collect', '데이터 수집'],
+  ['/settings', '설정'],
+]
+
 // 위쪽 막대: 통합 상태를 한눈에 보여준다.
 export function Header({
   context,
   onControlChange,
   theme,
   onToggleTheme,
+  route,
 }: {
   context: ContextOut | null
   onControlChange: () => void
   theme: Theme
   onToggleTheme: () => void
+  route: Route
 }) {
   let badge = { text: '연결 중', tone: 'muted' }
   if (context) {
     const { mode, recommendation, session, connections } = context
     const anyLink = connections.sensor.connected || connections.camera.connected
-    if (mode.paused) badge = { text: `일시정지 · ${PAUSE_LABELS[mode.pause_reason ?? ''] ?? ''}`, tone: 'muted' }
+    if (mode.paused && mode.pause_reason === 'break') badge = { text: '휴식 중', tone: 'good' }
+    else if (mode.paused) badge = { text: `일시정지 · ${PAUSE_LABELS[mode.pause_reason ?? ''] ?? ''}`, tone: 'muted' }
     else if (mode.replay_speed && !anyLink) badge = { text: '재생 끝', tone: 'muted' }
     else if (!session.active) badge = { text: '자리 비움', tone: 'muted' }
     else if (session.on_break) badge = { text: '휴식 중', tone: 'good' }
@@ -53,6 +64,13 @@ export function Header({
         <span className="brand-mark" aria-hidden="true" />
         WorkSense
       </span>
+      <nav className="nav" aria-label="화면">
+        {NAV.map(([path, text]) => (
+          <a key={path} href={`#${path}`} aria-current={route === path ? 'page' : undefined}>
+            {text}
+          </a>
+        ))}
+      </nav>
       <span className="badges">
         {context && (
           <span className="links" title="센서·카메라 연결 상태">

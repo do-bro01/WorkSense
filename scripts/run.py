@@ -125,7 +125,7 @@ def main() -> None:
         time.sleep(2)  # 서버가 뜰 시간을 준다
         procs.append(start("가짜 ESP32", [py, "scripts/mock_esp32.py"]))
     if args.mock:
-        procs.append(start("가짜 자세", [py, "scripts/mock_posture.py"]))
+        procs.append(start("가짜 자세", [py, "scripts/mock_posture.py", "--live"]))
     elif not args.replay and not args.no_posture:
         if importlib.util.find_spec("mediapipe") is None:
             print("[run] 자세 분석 의존성이 없어 웹캠 분석은 건너뜁니다. `uv sync --group posture`로 설치하세요.")

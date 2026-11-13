@@ -71,3 +71,18 @@ def test_plan_keeps_relative_timing_and_rewrites_posture_time(tmp_path):
     posture = steps[1]
     assert posture.path == "/api/posture"
     assert posture.payload["captured_at"] == (server_start + timedelta(seconds=5)).isoformat()
+
+
+def test_export_keeps_posture_model_fields(tmp_path):
+    from backend.tests.conftest import load_example
+
+    db = Database(tmp_path / "t.db")
+    s = PostureSampleIn(**load_example("posture_model.json"))
+    db.insert_posture(s, s.captured_at)
+    out = tmp_path / "rec.jsonl"
+    export_records(db, s.captured_at - timedelta(minutes=1), s.captured_at + timedelta(minutes=1), out)
+    [rec] = load_records(out)
+    assert rec.data["posture_class"] == "neck_forward"
+    assert rec.data["class_probs"]["neck_forward"] == 0.87
+    assert rec.data["model"] == "face_shoulder"
+    PostureSampleIn(captured_at=s.captured_at, **rec.data)  # 다시 보낼 수 있는 형식

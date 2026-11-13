@@ -23,6 +23,12 @@ posture = [
     "opencv-python>=4.10",
     "scikit-learn>=1.5",
     "numpy>=1.26",
+    "onnxruntime>=1.32.0",
+]
+# 자세 모델 학습 전용 (posture/train.py). 실행에는 필요 없다: `uv sync --group posture --group train`
+train = [
+    "onnx>=1.23.2",
+    "torch>=2.15.0",
 ]
 
 [tool.uv]

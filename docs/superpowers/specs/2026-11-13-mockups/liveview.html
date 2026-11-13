@@ -1,0 +1,105 @@
+<h2>자세 인식 라이브 뷰: 어떻게 보여줄까요?</h2>
+<p class="subtitle">모두 같은 순간을 그린 시안입니다. 사용자는 기준 자세보다 목을 앞으로 뺀 상태입니다. 마음에 드는 쪽을 클릭하고 터미널에 의견을 남겨 주세요.</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:12px;background:#1b1f24">
+      <svg viewBox="0 0 320 240" width="100%">
+        <defs>
+          <linearGradient id="cam" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#6b625a"/><stop offset="1" stop-color="#3d3833"/>
+          </linearGradient>
+        </defs>
+        <rect width="320" height="240" fill="url(#cam)"/>
+        <text x="10" y="18" fill="#ddd" font-size="10">카메라 영상 (실제 얼굴이 보임)</text>
+        <ellipse cx="160" cy="120" rx="44" ry="56" fill="#a98f7a"/>
+        <path d="M70 240 Q90 185 160 182 Q230 185 250 240 Z" fill="#4a5a6d"/>
+        <g fill="#3ddc84">
+          <circle cx="160" cy="66" r="3"/><circle cx="118" cy="112" r="3"/><circle cx="202" cy="112" r="3"/>
+          <circle cx="140" cy="108" r="2.5"/><circle cx="180" cy="108" r="2.5"/><circle cx="160" cy="130" r="2.5"/>
+          <circle cx="146" cy="150" r="2"/><circle cx="174" cy="150" r="2"/><circle cx="160" cy="174" r="3"/>
+          <circle cx="92" cy="206" r="4"/><circle cx="228" cy="206" r="4"/>
+        </g>
+        <line x1="92" y1="206" x2="228" y2="206" stroke="#3ddc84" stroke-width="2"/>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>A. 영상 + 점</h3>
+      <p>카메라 영상 위에 MediaPipe가 찾은 점을 그립니다. "모델이 나를 이렇게 본다"가 가장 직관적입니다. 다만 얼굴이 화면에 그대로 나옵니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:12px;background:#1b1f24">
+      <svg viewBox="0 0 320 240" width="100%">
+        <rect width="320" height="240" fill="#11151a"/>
+        <text x="10" y="18" fill="#8a96a3" font-size="10">영상 없음 · 점 좌표만</text>
+        <!-- 기준 자세 (흐린 윤곽) -->
+        <g fill="none" stroke="#5c6670" stroke-dasharray="4 3" stroke-width="1.5">
+          <ellipse cx="160" cy="100" rx="40" ry="50"/>
+          <line x1="92" y1="196" x2="228" y2="196"/>
+        </g>
+        <line x1="40" y1="50" x2="280" y2="50" stroke="#5c6670" stroke-width="1"/>
+        <text x="236" y="45" fill="#8a96a3" font-size="9">기준 이마선</text>
+        <!-- 현재 -->
+        <g fill="none" stroke="#f0a64a" stroke-width="2">
+          <ellipse cx="160" cy="126" rx="43" ry="53"/>
+          <line x1="94" y1="206" x2="226" y2="206"/>
+        </g>
+        <g fill="#f0a64a">
+          <circle cx="160" cy="73" r="3.5"/><circle cx="94" cy="206" r="4"/><circle cx="226" cy="206" r="4"/>
+        </g>
+        <line x1="40" y1="73" x2="280" y2="73" stroke="#f0a64a" stroke-width="1" stroke-dasharray="2 2"/>
+        <path d="M60 50 L60 73" stroke="#f0a64a" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="66" y="66" fill="#f0a64a" font-size="10">이마 +27% 내려감</text>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>B. 점만 + 기준 자세 겹치기</h3>
+      <p>영상을 보여주지 않고 점과 윤곽만 그립니다. 기준 자세(점선)와 지금 자세(주황)를 겹쳐서 무엇이 달라졌는지 보여줍니다. 얼굴이 안 나와서 발표 화면에 띄우기에도 부담이 적습니다.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:12px;background:#1b1f24">
+      <svg viewBox="0 0 320 240" width="100%">
+        <rect width="320" height="240" fill="#11151a"/>
+        <!-- 왼쪽: B와 같은 그림 축소 -->
+        <g transform="translate(-20,10) scale(0.72)">
+          <g fill="none" stroke="#5c6670" stroke-dasharray="4 3" stroke-width="2">
+            <ellipse cx="160" cy="100" rx="40" ry="50"/><line x1="92" y1="196" x2="228" y2="196"/>
+          </g>
+          <g fill="none" stroke="#f0a64a" stroke-width="2.5">
+            <ellipse cx="160" cy="126" rx="43" ry="53"/><line x1="94" y1="206" x2="226" y2="206"/>
+          </g>
+          <circle cx="160" cy="73" r="4" fill="#f0a64a"/>
+        </g>
+        <text x="10" y="18" fill="#8a96a3" font-size="10">점 좌표 + 기준 자세</text>
+        <!-- 오른쪽: 모델 출력 -->
+        <line x1="190" y1="12" x2="190" y2="228" stroke="#2a3139"/>
+        <text x="200" y="26" fill="#cfd6dd" font-size="10" font-weight="bold">우리 모델의 판정</text>
+        <text x="200" y="40" fill="#8a96a3" font-size="8">얼굴+어깨 모델 사용 중</text>
+        <g font-size="9" fill="#cfd6dd">
+          <text x="200" y="62">바른 자세</text><rect x="200" y="66" width="110" height="6" fill="#2a3139"/><rect x="200" y="66" width="6" height="6" fill="#6aa8ff"/>
+          <text x="200" y="88">다가가기</text><rect x="200" y="92" width="110" height="6" fill="#2a3139"/><rect x="200" y="92" width="5" height="6" fill="#6aa8ff"/>
+          <text x="200" y="114" fill="#f0a64a" font-weight="bold">목 빼기 87%</text><rect x="200" y="118" width="110" height="6" fill="#2a3139"/><rect x="200" y="118" width="96" height="6" fill="#f0a64a"/>
+          <text x="200" y="140">상체 숙이기</text><rect x="200" y="144" width="110" height="6" fill="#2a3139"/><rect x="200" y="144" width="4" height="6" fill="#6aa8ff"/>
+          <text x="200" y="166">아래 보기</text><rect x="200" y="170" width="110" height="6" fill="#2a3139"/><rect x="200" y="170" width="3" height="6" fill="#6aa8ff"/>
+        </g>
+        <text x="200" y="198" fill="#8a96a3" font-size="8">이 자세 지속 0:42</text>
+        <text x="200" y="212" fill="#f0a64a" font-size="8">→ 30초 넘어서 경고 상태</text>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>C. B + 모델 판정 패널</h3>
+      <p>B 그림 옆에 직접 만든 모델이 자세 5가지에 매긴 확률과, 지금 어느 모델(얼굴만 / 얼굴+어깨)을 쓰는지, 얼마나 지속됐는지를 보여줍니다. "점 → 우리 모델 → 판정" 흐름이 한 화면에 다 보입니다.</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="section" style="margin-top:24px">
+  <p class="label">참고</p>
+  <p>어떤 시안을 고르든 영상은 저장하지 않습니다. A를 고르면 "영상 보기"를 켜고 끄는 스위치를 함께 두는 방식도 가능합니다.</p>
+</div>

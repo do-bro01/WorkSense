@@ -1,0 +1,25 @@
+{
+  "captured_at": "2026-11-15T14:03:12.345+09:00",
+  "status": "ok",
+  "camera_mode": "continuous",
+  "features": {
+    "face_scale_ratio": 1.04,
+    "head_top_ratio": 1.27,
+    "head_pitch_delta_deg": 8.5,
+    "neck_ratio": 0.85,
+    "shoulder_height_ratio": 1.01,
+    "shoulder_tilt_delta_deg": 0.4
+  },
+  "posture_class": "neck_forward",
+  "class_probs": {
+    "good": 0.04,
+    "closer": 0.02,
+    "neck_forward": 0.87,
+    "slouch": 0.05,
+    "looking_down": 0.02
+  },
+  "model": "face_shoulder",
+  "bad_prob": 0.92,
+  "label": "bad",
+  "calibration_id": 3
+}

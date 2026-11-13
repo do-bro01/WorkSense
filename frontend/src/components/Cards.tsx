@@ -1,6 +1,7 @@
 import type { ConnectionView, ContextOut } from '../types'
 import { clockText, label, minutesText, num, timeText, toneOf } from '../format'
 import { useTween } from '../useTween'
+import { CLASS_LABELS } from '../live/types'
 
 // 판정 기준 (서버 설정과 같다): backend/config/environment.yaml, posture.yaml, context.yaml
 const CO2_CAUTION = 1000
@@ -94,12 +95,15 @@ export function PostureCard({ context }: { context: ContextOut }) {
         <div>
           {/* 상태가 바뀔 때마다 key가 바뀌어 한 번 반짝인다 */}
           <p key={p.state} className={`state ${tone} flash`}>{label(p.state)}</p>
+          {/* 학습한 모델이 있으면 지금 자세 종류를 함께 보인다 */}
+          {p.kind && <p className="posture-kind">{CLASS_LABELS[p.bad_kind ?? p.kind]}</p>}
           <div style={{ marginTop: 12 }}>
             {/* 판정의 주 기준. 목을 빼거나 숙이면 머리가 화면에서 내려간다 */}
             <Row k="머리 내려감 (기준 대비)" v={f ? signedPercent(f.head_top_ratio) : '-'} />
             <Row k="고개 숙임 (기준 대비)" v={f ? `${num(f.head_pitch_delta_deg, 1)}°` : '-'} />
             <Row k="화면 접근도" v={f ? `${Math.round(f.face_scale_ratio * 100)} %` : '-'} />
             <Row k="나쁜 자세 누적" v={minutesText(p.bad_minutes)} />
+            {(p.looking_down_minutes ?? 0) > 0 && <Row k="아래 보기 이어짐" v={minutesText(p.looking_down_minutes ?? 0)} />}
           </div>
         </div>
         <div

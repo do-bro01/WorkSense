@@ -13,13 +13,15 @@ issues:
 
 notify:
   global_cooldown_min: 10      # 어떤 권고든 새로 내고 나면 이 시간 동안은 다른 권고도 새로 내지 않는다
+  snooze_min: 10               # 대시보드 "10분 뒤에": 이만큼 뒤에 조건이 아직 맞으면 쿨다운과 상관없이 다시 알린다
 
 # 회의 모드·일시정지 (대시보드 버튼, /api/control)
 control:
   auto_resume_min: 60          # 켠 뒤 이 시간이 지나면 자동으로 풀린다 (0이면 자동 해제 없음)
 
 # require: 모든 조건이 맞아야 한다. 조건 항목
-#   type: posture / co2 / temperature / humidity / light / sitting
+#   type: posture / co2 / temperature / humidity / light / sitting / looking_down
+#   (posture의 state는 학습한 모델이 정한 나쁜 자세 종류 neck_forward / slouch, 모델이 없으면 비어 있다)
 #   min_severity: caution < warning < bad
 #   state: 그 지표의 상태 이름 (예: light의 dark)
 #   trend: worsening / improving
@@ -65,6 +67,24 @@ rules:
     require:
       - {type: sitting, min_severity: warning}
 
+  # 학습한 자세 모델이 나쁜 자세 종류를 알려 주면 종류에 맞는 문구를 쓴다 (설계 2026-11-13 6.3)
+  - id: fix_posture_neck
+    action: fix_posture
+    message: 목이 화면 쪽으로 나와 있어요. 턱을 당기고 어깨를 펴 주세요.
+    cooldown_min: 15
+    min_work_min: 20
+    require:
+      - {type: posture, min_severity: warning, state: neck_forward}
+
+  - id: fix_posture_slouch
+    action: fix_posture
+    message: 상체가 앞으로 숙여져 있어요. 의자 깊이 앉아 등을 펴 주세요.
+    cooldown_min: 15
+    min_work_min: 20
+    require:
+      - {type: posture, min_severity: warning, state: slouch}
+
+  # 종류를 모를 때 (모델 없음, 규칙 판정)
   - id: fix_posture
     action: fix_posture
     message: 고개가 화면 쪽으로 숙여져 있어요. 자세를 바로 해 주세요.
@@ -72,6 +92,14 @@ rules:
     min_work_min: 20           # 작업 시작 직후의 일시적인 자세 악화는 알리지 않는다
     require:
       - {type: posture, min_severity: warning}
+
+  # 아래 보기(필기·읽기)는 나쁜 자세가 아니지만, 20분 넘게 이어지면 목에 부담이 된다
+  - id: look_up
+    action: look_up
+    message: 고개를 오래 숙이고 있었어요. 자료를 눈높이로 올리고 목을 한 번 풀어 주세요.
+    cooldown_min: 30
+    require:
+      - {type: looking_down, min_severity: caution}
 
   - id: too_dark
     action: turn_on_light
@@ -115,3 +143,5 @@ interventions:
   ignore_streak: 2            # 같은 권고를 연속 이만큼 무시하면 쿨다운을 늘린다
   cooldown_multiplier: 2      # 늘릴 때 곱하는 값
   max_multiplier: 4           # 최대 배율. 한 번 따르면 원래대로 돌아간다
+  escalate_co2_ppm: 500       # 늘어난 배율 중이라도, 그 권고에 쓰인 이슈의 심각도가 오르거나 CO2가 이만큼 더 오르면
+                              # 기본 쿨다운만 지나면 다시 알린다 (전체 간격 10분은 그대로)

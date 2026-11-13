@@ -5,6 +5,7 @@
 시간 조건은 샘플 개수가 아니라 captured_at 시간 차이로 센다. 가끔 켜기 모드처럼 샘플이 드물어도 같은 결과가 나온다.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -24,6 +25,18 @@ class ClassifyRule:
 
 
 @dataclass(frozen=True)
+class LookingDownRule:
+    """아래 보기(필기·읽기)는 나쁜 자세 시간에 넣지 않고 따로 센다 (설계 2026-11-13 6.2)."""
+
+    caution_after_min: float = 20  # 이만큼 이어지면 권고 대상
+    recover_sec: float = 30  # 다른 자세가 이만큼 이어져야 아래 보기 시간이 초기화된다 (잠깐 고개 드는 것은 무시)
+
+
+BAD_KINDS = ("neck_forward", "slouch")
+LOOKING_DOWN = "looking_down"
+
+
+@dataclass(frozen=True)
 class PostureRule:
     warning_after_sec: float  # 나쁜 자세가 이만큼 이어지면 warning
     bad_after_sec: float  # 나쁜 자세가 이만큼 이어지면 bad
@@ -31,6 +44,7 @@ class PostureRule:
     max_gap_sec: float  # 샘플 사이가 이보다 벌어지면 처음부터 다시 센다
     absent_after_sec: float  # 사람 없음이 이만큼 이어져야 자리 비움으로 본다 (한두 프레임 놓침은 무시)
     classify: ClassifyRule
+    looking_down: LookingDownRule = LookingDownRule()
 
 
 def is_bad_sample(sample: PostureSampleIn, rule: ClassifyRule) -> bool | None:
@@ -56,6 +70,36 @@ class PostureTracker:
     _good_since: datetime | None = field(default=None, repr=False)  # 나쁜 자세 중 바른 자세가 시작된 시각
     _last_bad: bool | None = field(default=None, repr=False)
     _absent_since: datetime | None = field(default=None, repr=False)  # 사람 없음이 시작된 시각
+    kind: str | None = None  # 마지막 ok 샘플의 자세 종류 (모델이 없으면 None)
+    _bad_kinds: Counter = field(default_factory=Counter, repr=False)  # 이어지는 나쁜 자세 동안 나온 종류
+    _down_since: datetime | None = field(default=None, repr=False)  # 아래 보기가 시작된 시각
+    _not_down_since: datetime | None = field(default=None, repr=False)  # 아래 보기 중 다른 자세가 시작된 시각
+
+    @property
+    def bad_kind(self) -> str | None:
+        """이어지고 있는 나쁜 자세에서 가장 많이 나온 종류 (목 빼기 / 상체 숙이기). 모델이 없으면 None."""
+        if self._bad_since is None or not self._bad_kinds:
+            return None
+        return self._bad_kinds.most_common(1)[0][0]
+
+    def looking_down_minutes(self, now: datetime) -> float:
+        if self._down_since is None:
+            return 0.0
+        return round(max((now - self._down_since).total_seconds(), 0) / 60, 1)
+
+    def _track_looking_down(self, sample: PostureSampleIn, at: datetime) -> None:
+        cls = sample.posture_class.value if sample.posture_class else None
+        self.kind = cls
+        if cls == LOOKING_DOWN:
+            self._not_down_since = None
+            if self._down_since is None:
+                self._down_since = at
+        elif self._down_since is not None:
+            if self._not_down_since is None:
+                self._not_down_since = at
+            if (at - self._not_down_since).total_seconds() >= self.rule.looking_down.recover_sec:
+                self._down_since = None
+                self._not_down_since = None
 
     def update(self, sample: PostureSampleIn) -> None:
         at = sample.captured_at
@@ -85,16 +129,21 @@ class PostureTracker:
             self._reset()  # 데이터 공백: 이전 기록으로 이어 세지 않는다
 
         self._last_bad = bad
+        self._track_looking_down(sample, at)
         if bad:
             self._good_since = None
             if self._bad_since is None:
                 self._bad_since = at
+                self._bad_kinds.clear()
+            if sample.posture_class and sample.posture_class.value in BAD_KINDS:
+                self._bad_kinds[sample.posture_class.value] += 1
         elif self._bad_since is not None:
             if self._good_since is None:
                 self._good_since = at
             if (at - self._good_since).total_seconds() >= self.rule.recover_sec:
                 self._bad_since = None
                 self._good_since = None
+                self._bad_kinds.clear()
 
         self._set(self._state_from_streak(at), at)
 
@@ -117,3 +166,7 @@ class PostureTracker:
         self._bad_since = None
         self._good_since = None
         self._last_bad = None
+        self._bad_kinds.clear()
+        self._down_since = None
+        self._not_down_since = None
+        self.kind = None

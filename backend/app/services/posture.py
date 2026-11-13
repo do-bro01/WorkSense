@@ -1,5 +1,6 @@
 """자세 샘플을 받아 자세 상태를 갱신한다."""
 
+from dataclasses import replace
 from datetime import datetime
 
 from backend.app.analysis.posture import PostureRule, PostureTracker, is_bad_sample
@@ -16,6 +17,15 @@ class PostureMonitor:
         self.tracker.update(sample)
         return self.tracker.state, is_bad_sample(sample, self.tracker.rule.classify)
 
+    def apply_settings(self, warning_after_sec: float, looking_down_caution_min: float) -> None:
+        """설정 화면 값으로 판정 기준을 바꾼다. 지금까지 센 시간은 그대로 두고 기준만 바꾼다."""
+        rule = self.tracker.rule
+        self.tracker.rule = replace(
+            rule,
+            warning_after_sec=warning_after_sec,
+            looking_down=replace(rule.looking_down, caution_after_min=looking_down_caution_min),
+        )
+
     def is_stale(self, now: datetime) -> bool:
         last = self.tracker.last_at
         return last is None or (now - last).total_seconds() > self.stale_sec
@@ -25,3 +35,14 @@ class PostureMonitor:
 
     def since(self, now: datetime) -> datetime | None:
         return None if self.is_stale(now) else self.tracker.since
+
+    def kind(self, now: datetime) -> str | None:
+        """마지막 샘플의 자세 종류 (모델이 있을 때)."""
+        return None if self.is_stale(now) else self.tracker.kind
+
+    def bad_kind(self, now: datetime) -> str | None:
+        """이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)."""
+        return None if self.is_stale(now) else self.tracker.bad_kind
+
+    def looking_down_minutes(self, now: datetime) -> float:
+        return 0.0 if self.is_stale(now) else self.tracker.looking_down_minutes(now)

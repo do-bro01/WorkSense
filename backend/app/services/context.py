@@ -9,7 +9,7 @@ from backend.app.analysis.intervention import PENDING, Baseline, IgnorePenalty, 
 from backend.app.database.db import Database
 from backend.app.notify import notification_text
 from backend.app.screen_lock import ScreenLockMonitor
-from backend.app.schemas import PostureStatus
+from backend.app.schemas import InterventionRecord, PostureStatus
 from backend.app.services.environment import EnvironmentMonitor
 from backend.app.services.posture import PostureMonitor
 from backend.app.services.session import SessionMonitor
@@ -51,8 +51,9 @@ class ContextService:
         # 서버를 다시 켰을 때: 판단 중이던 권고, 마지막 권고 시각(쿨다운), 연속 무시 횟수를 되살린다
         self.pending: list[PendingIntervention] = db.pending_interventions()
         self.recommender.restore(*db.last_issued())
-        for action, outcome in db.decided_outcomes():
-            self.penalty.record(action, outcome)
+        for action, outcome, response in db.decided_outcomes():
+            self.penalty.record(action, outcome, response)
+        self.responses: dict[int, str] = db.user_responses([p.id for p in self.pending if p.id is not None])
 
     def sensor_fresh(self, now: datetime) -> bool:
         """마지막 센서값이 sensor_stale_sec 안에 들어왔는가. 끊겼으면 환경 상태를 쓰지 않는다."""
@@ -113,6 +114,9 @@ class ContextService:
             illuminance_lux=value("illuminance_lux"),
             light_state=state("illuminance_lux"),
             break_count=snap.break_count,
+            posture_kind=self.posture.bad_kind(now),
+            looking_down_minutes=self.posture.looking_down_minutes(now),
+            looking_down_caution_min=self.posture.tracker.rule.looking_down.caution_after_min,
         )
 
     def set_notify_mode(self, mode: str, now: datetime) -> None:
@@ -127,12 +131,26 @@ class ContextService:
         baseline = Baseline(break_count=sit.break_count, co2_ppm=sit.co2_ppm)
         for rec, rule_id in result.new:  # 묶은 알림은 많아야 1개, 따로 알림은 문제마다
             new_id = self.db.insert_intervention(rec, rule_id, baseline, self.notify_mode)
+            rec.intervention_id = new_id  # 화면의 반응 버튼이 이 번호로 응답한다
             self.pending.append(PendingIntervention(new_id, rec.action, rec.issued_at, baseline))
             if self.notify:
                 self.notify(*notification_text(rec))
         self._judge_pending(sit)
         self.last = result
         return result
+
+    def respond(self, intervention_id: int, response: str, now: datetime) -> InterventionRecord | None:
+        """반응 버튼. 그 권고가 지금 화면에 있으면 내리고, 10분 뒤에면 미룬다. 없는 번호면 None."""
+        if not self.db.set_intervention_response(intervention_id, response, now):
+            return None
+        record = self.db.get_intervention(intervention_id)
+        self.responses[intervention_id] = response
+        if self.recommender.is_displayed(intervention_id):
+            if response == "done":
+                self.recommender.done(now)
+            else:
+                self.recommender.snooze(record.rule_id, now + timedelta(minutes=self.cfg.snooze_min))
+        return record
 
     def _judge_pending(self, sit: Situation) -> None:
         still = []
@@ -142,5 +160,5 @@ class ContextService:
                 still.append(p)
                 continue
             self.db.set_intervention_outcome(p.id, outcome, sit.now)
-            self.penalty.record(p.action, outcome)
+            self.penalty.record(p.action, outcome, self.responses.pop(p.id, None))
         self.pending = still

@@ -23,6 +23,7 @@ export const ISSUE_LABELS: Record<string, string> = {
   humidity: '습도',
   light: '조도',
   sitting: '연속 착석',
+  looking_down: '아래 보기',
 }
 
 export const SEVERITY_LABELS: Record<string, string> = {
@@ -36,6 +37,7 @@ export const PAUSE_LABELS: Record<string, string> = {
   screen_locked: '화면 잠금',
   user: '사용자가 멈춤',
   camera_unavailable: '카메라 사용 불가',
+  break: '휴식 중',
 }
 
 // 상태 값 → 색 구분 (good: 초록, warn: 노랑, bad: 빨강, muted: 회색)

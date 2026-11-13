@@ -20,6 +20,7 @@ CASES = [
     ("sensors.json", SensorReadingIn),
     ("sensors_warming_up.json", SensorReadingIn),
     ("posture_ok.json", PostureSampleIn),
+    ("posture_model.json", PostureSampleIn),
     ("posture_no_person.json", PostureSampleIn),
     ("posture_paused.json", PostureSampleIn),
     ("calibration.json", CalibrationIn),

@@ -1,0 +1,60 @@
+<h2>데이터 수집 모드: 이런 흐름이면 될까요?</h2>
+<p class="subtitle">참가자가 노트북 앞에 앉아 화면 안내만 따라가면 혼자서도 끝나도록 만든 흐름입니다. 기준 자세 등록도 이 흐름의 첫 단계로 넣어서, 평소 쓰는 "기준 자세 다시 잡기"와 같은 화면을 씁니다.</p>
+
+<div class="mockup">
+  <div class="mockup-header">데이터 수집 · 참가자 P3 · 2/2 구도 (머리만 나오게)</div>
+  <div class="mockup-body" style="display:flex;gap:16px;padding:16px">
+
+    <div style="width:190px;flex-shrink:0;font-size:13px;line-height:1.9">
+      <div class="label">진행 순서</div>
+      <div style="opacity:.55">✓ 1. 참가자 번호, 동의</div>
+      <div style="opacity:.55">✓ 2. 구도 A: 어깨 보이게 (5개 자세)</div>
+      <div><b>▶ 3. 구도 B: 머리만 나오게</b></div>
+      <div style="padding-left:14px;opacity:.55">✓ 기준 자세 30초</div>
+      <div style="padding-left:14px;opacity:.55">✓ 바른 자세</div>
+      <div style="padding-left:14px;opacity:.55">✓ 화면에 다가가기</div>
+      <div style="padding-left:14px"><b>▶ 목 빼기</b></div>
+      <div style="padding-left:14px;opacity:.55">· 상체 숙이기</div>
+      <div style="padding-left:14px;opacity:.55">· 아래 보기 (필기)</div>
+      <div style="opacity:.55">· 4. 끝 (저장된 프레임 수 확인)</div>
+    </div>
+
+    <div style="flex:1;min-width:0">
+      <div style="display:flex;gap:12px;align-items:stretch">
+        <div style="flex:1;background:#11151a;border-radius:8px;padding:8px">
+          <svg viewBox="0 0 240 180" width="100%">
+            <g fill="none" stroke="#5c6670" stroke-dasharray="4 3" stroke-width="1.5"><ellipse cx="120" cy="80" rx="40" ry="52"/></g>
+            <g fill="none" stroke="#f0a64a" stroke-width="2"><ellipse cx="120" cy="104" rx="43" ry="55"/></g>
+            <circle cx="120" cy="49" r="3" fill="#f0a64a"/>
+            <text x="6" y="172" fill="#8a96a3" font-size="9">라이브 뷰 (같은 화면 재사용) · 어깨 안 보임 → 얼굴 데이터</text>
+          </svg>
+        </div>
+        <div style="width:200px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:12px;opacity:.7">지금 할 자세</div>
+          <div style="font-size:22px;font-weight:700">목 빼기</div>
+          <div style="font-size:13px;line-height:1.5">어깨는 그대로 두고 턱을 화면 쪽으로 내밀어 주세요. 평소 집중할 때 나오는 모습이면 됩니다.</div>
+          <div style="margin-top:auto">
+            <div style="font-size:12px;opacity:.7">기록 중 · 프레임 104개</div>
+            <div style="font-size:30px;font-weight:700;font-variant-numeric:tabular-nums">0:52 <span style="font-size:14px;opacity:.6">/ 1:30</span></div>
+            <div style="height:6px;background:rgba(128,128,128,.25);border-radius:3px"><div style="width:58%;height:6px;background:#f0a64a;border-radius:3px"></div></div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="mock-button" style="flex:1">다시 찍기</button>
+            <button class="mock-button" style="flex:1">건너뛰기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:20px">
+  <p class="label">흐름의 규칙 (제 제안)</p>
+  <ul>
+    <li>자세마다: 안내 문구 → <b>3초 카운트다운</b> → 1분 30초 기록. 자세를 바꾸는 처음 3초는 저장하지 않습니다 (자세가 섞인 프레임 제외).</li>
+    <li>구도 A(어깨 보이게)를 다 하면, 화면을 젖히거나 가까이 앉아 구도 B(머리만)를 다시 합니다. 구도마다 기준 자세를 새로 등록합니다.</li>
+    <li>저장하는 것: 참가자 번호(이름 아님), 구도, 자세 라벨, 프레임별 점 좌표. 영상과 이미지는 저장하지 않습니다.</li>
+    <li>"아래 보기"는 실제로 노트에 필기하게 합니다.</li>
+    <li>한 사람 총 15~20분.</li>
+  </ul>
+</div>

@@ -16,6 +16,7 @@ from backend.app.schemas import (
     EnvironmentView,
     InterventionFeedbackIn,
     InterventionRecord,
+    InterventionResponseIn,
     InterventionSummary,
     ModeView,
     NotifyMode,
@@ -28,6 +29,8 @@ from backend.app.schemas import (
     SensorReadingIn,
     SessionRecord,
     SessionView,
+    SettingsIn,
+    SettingsOut,
 )
 from backend.app.services.context import ContextService
 from backend.app.services.environment import EnvironmentMonitor
@@ -65,8 +68,16 @@ def _control(request: Request) -> Control:
 
 def _control_out(request: Request) -> ControlOut:
     s = _control(request).state(_now(request))
+    settings: SettingsOut = request.app.state.settings
     return ControlOut(
-        paused=s.paused, pause_reason=s.reason, since=s.since, until=s.until, screen_locked=_context(request).screen_locked()
+        paused=s.paused,
+        pause_reason=s.reason,
+        since=s.since,
+        until=s.until,
+        screen_locked=_context(request).screen_locked(),
+        # 설정 화면에서 카메라 모드를 고른 경우에만 자세 분석에 알린다
+        camera_mode=settings.camera_mode,
+        camera_interval_sec=settings.camera_interval_sec if settings.camera_mode else None,
     )
 
 
@@ -181,6 +192,31 @@ def intervention_feedback(intervention_id: int, body: InterventionFeedbackIn, re
     return {"id": intervention_id, "inappropriate": body.inappropriate}
 
 
+@router.post("/interventions/{intervention_id}/response")
+def intervention_response(intervention_id: int, body: InterventionResponseIn, request: Request) -> InterventionRecord:
+    """대시보드 반응 버튼: 했어요(done) / 10분 뒤에(snooze). 자동 '따름' 판정은 그대로 한다."""
+    record = _context(request).respond(intervention_id, body.response.value, _now(request))
+    if record is None:
+        raise HTTPException(status_code=404, detail="그런 권고 기록이 없습니다")
+    return record
+
+
+@router.get("/settings")
+def get_settings(request: Request) -> SettingsOut:
+    return request.app.state.settings
+
+
+@router.put("/settings")
+def put_settings(body: SettingsIn, request: Request) -> SettingsOut:
+    """설정 화면. 판정 기준은 바로 바뀌고, 카메라 설정은 자세 분석이 /api/control을 읽을 때 반영한다."""
+    now = _now(request)
+    _db(request).save_settings(body.model_dump(mode="json"), now)
+    _posture(request).apply_settings(body.posture_warning_after_sec, body.looking_down_caution_min)
+    request.app.state.settings = SettingsOut(**body.model_dump(), updated_at=now)
+    _context(request).evaluate(now)
+    return request.app.state.settings
+
+
 @router.get("/settings/notify-mode")
 def get_notify_mode(request: Request) -> NotifyModeOut:
     ctx = _context(request)
@@ -237,6 +273,11 @@ def current_context(request: Request) -> ContextOut:
         since=pm.since(now),
         bad_minutes=snap.bad_sample_minutes,
         features=sample.features if sample else None,
+        kind=pm.kind(now),
+        bad_kind=pm.bad_kind(now),
+        looking_down_minutes=pm.looking_down_minutes(now),
+        class_probs=sample.class_probs if sample and not pm.is_stale(now) else None,
+        model=sample.model if sample and not pm.is_stale(now) else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
     control = _control(request).state(now)

@@ -59,10 +59,10 @@ class SessionSnapshot:
 
 
 def _is_present(sample: PostureSampleIn) -> bool:
-    """자리에 있는가. 회의·사용자 일시정지는 있는 것으로 보고, 화면 잠금은 자리를 떠난 것으로 본다."""
+    """자리에 있는가. 회의·사용자 일시정지는 있는 것으로 보고, 화면 잠금과 휴식 버튼은 자리를 떠난 것으로 본다."""
     if sample.status is PostureStatus.no_person:
         return False
-    if sample.status is PostureStatus.paused and sample.pause_reason is PauseReason.screen_locked:
+    if sample.status is PostureStatus.paused and sample.pause_reason in (PauseReason.screen_locked, PauseReason.break_):
         return False
     return True
 
