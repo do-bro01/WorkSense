@@ -39,6 +39,8 @@ def _followed(p: PendingIntervention, sit: Situation, cfg: InterventionConfig) -
         return before is not None and now is not None and before - now >= cfg.co2_drop_ppm
     if action == "fix_posture":
         return sit.posture_state == "good"
+    if action == "look_up":
+        return sit.looking_down_minutes == 0  # 아래 보기 시간이 초기화됐다 (30초 넘게 고개를 들었다)
     if action == "turn_on_light":
         return sit.light_state == "ok"
     if action in ("cool_down", "warm_up"):

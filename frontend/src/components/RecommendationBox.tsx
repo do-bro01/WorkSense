@@ -34,7 +34,8 @@ function engineSignals(c: ContextOut): EngineSignal[] {
     { key: 'temperature', label: '온도', tone: toneOf(e.temperature_state), active: active.has('temperature') },
     { key: 'humidity', label: '습도', tone: toneOf(e.humidity_state), active: active.has('humidity') },
     { key: 'light', label: '조도', tone: toneOf(e.light_state), active: active.has('light') },
-    { key: 'posture', label: '자세', tone: toneOf(c.posture.state), active: active.has('posture') },
+    // 오래 아래 보기도 자세 노드에서 빛이 모인다 (노드 6개 유지)
+    { key: 'posture', label: '자세', tone: toneOf(c.posture.state), active: active.has('posture') || active.has('looking_down') },
     { key: 'sitting', label: '착석', tone: sittingTone(c), active: active.has('sitting') },
   ]
 }

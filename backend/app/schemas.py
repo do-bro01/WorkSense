@@ -210,6 +210,7 @@ class IssueType(str, Enum):
     humidity = "humidity"
     light = "light"
     sitting = "sitting"
+    looking_down = "looking_down"  # 학습한 자세 모델이 있을 때만
 
 
 class EnvironmentView(_Strict):

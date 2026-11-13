@@ -23,6 +23,7 @@ export const ISSUE_LABELS: Record<string, string> = {
   humidity: '습도',
   light: '조도',
   sitting: '연속 착석',
+  looking_down: '아래 보기',
 }
 
 export const SEVERITY_LABELS: Record<string, string> = {

@@ -703,3 +703,4 @@ footer { margin-top: 16px; color: var(--ink-faint); font-size: 12px; }
   .collect-body { grid-template-columns: 1fr; }
   .collect-steps { grid-template-columns: 1fr 1fr; }
 }
+.posture-kind { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }

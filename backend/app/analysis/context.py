@@ -87,6 +87,9 @@ class Situation:
     illuminance_lux: float | None
     light_state: str | None
     break_count: int = 0  # 세션의 휴식 횟수 (휴식 권고를 따랐는지 판단에 쓴다)
+    posture_kind: str | None = None  # 이어지는 나쁜 자세의 종류 (neck_forward / slouch). 모델이 없으면 None
+    looking_down_minutes: float = 0.0  # 아래 보기가 이어진 분 (모델이 있을 때)
+    looking_down_caution_min: float = 20.0  # posture.yaml looking_down.caution_after_min
 
     @property
     def hold(self) -> bool:
@@ -111,7 +114,7 @@ def build_issues(sit: Situation, cfg: IssueConfig) -> list[Issue]:
             Issue(
                 type=IssueType.posture,
                 severity=Severity(sit.posture_state),
-                state=sit.posture_state,
+                state=sit.posture_kind,  # 종류별 권고 문구 (규칙의 state 조건)에 쓴다
                 since_min=_minutes_since(sit.now, sit.posture_since),
             )
         )
@@ -144,6 +147,10 @@ def build_issues(sit: Situation, cfg: IssueConfig) -> list[Issue]:
             sitting = Severity.caution
         if sitting:
             issues.append(Issue(type=IssueType.sitting, severity=sitting, since_min=round(sit.sitting_minutes, 1)))
+        if sit.looking_down_minutes >= sit.looking_down_caution_min:
+            issues.append(
+                Issue(type=IssueType.looking_down, severity=Severity.caution, state="looking_down", since_min=round(sit.looking_down_minutes, 1))
+            )
 
     return issues
 
@@ -238,6 +245,9 @@ def single_issue_matches(issues: list[Issue], sit: Situation, rules: tuple[Rule,
     return out
 
 
+POSTURE_KIND_NAMES = {"neck_forward": "목 빼기", "slouch": "상체 숙이기"}
+
+
 def _duration(minutes: float) -> str:
     m = int(round(minutes))
     return f"{m // 60}시간 {m % 60}분" if m >= 60 else f"{m}분"
@@ -247,7 +257,10 @@ def reasons_for(match: Match, sit: Situation) -> list[str]:
     out = []
     for issue in match.issues:
         if issue.type is IssueType.posture:
-            out.append(f"나쁜 자세 {_duration(issue.since_min)} 지속" if issue.since_min >= 1 else "자세가 화면 쪽으로 숙여짐")
+            name = POSTURE_KIND_NAMES.get(issue.state or "", "나쁜 자세")
+            out.append(f"{name} {_duration(issue.since_min)} 지속" if issue.since_min >= 1 else "자세가 화면 쪽으로 숙여짐")
+        elif issue.type is IssueType.looking_down:
+            out.append(f"아래 보기 {_duration(issue.since_min)} 지속")
         elif issue.type is IssueType.co2 and sit.co2_ppm is not None:
             out.append(f"CO2 {sit.co2_ppm:,}ppm" + (" 상승 중" if issue.trend is Trend.worsening else ""))
         elif issue.type is IssueType.sitting:

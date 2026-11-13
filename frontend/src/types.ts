@@ -1,3 +1,5 @@
+import type { PostureClass } from './live/types'
+
 // GET /api/context/current 응답 형식.
 // 기준은 backend/app/schemas.py의 ContextOut이고, 설명은 docs/데이터형식.md 4번에 있다.
 
@@ -31,6 +33,12 @@ export interface PostureView {
   since: string | null
   bad_minutes: number
   features: PostureFeatures | null
+  // 학습한 자세 모델이 있을 때 (데이터형식 v1.1)
+  kind?: PostureClass | null
+  bad_kind?: PostureClass | null
+  looking_down_minutes?: number
+  class_probs?: Partial<Record<PostureClass, number>> | null
+  model?: 'face' | 'face_shoulder' | null
 }
 
 export interface SessionView {
@@ -48,7 +56,7 @@ export interface SessionView {
 }
 
 export interface Issue {
-  type: 'posture' | 'co2' | 'temperature' | 'humidity' | 'light' | 'sitting'
+  type: 'posture' | 'co2' | 'temperature' | 'humidity' | 'light' | 'sitting' | 'looking_down'
   severity: 'caution' | 'warning' | 'bad'
   state: string | null
   since_min: number

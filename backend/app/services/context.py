@@ -113,6 +113,9 @@ class ContextService:
             illuminance_lux=value("illuminance_lux"),
             light_state=state("illuminance_lux"),
             break_count=snap.break_count,
+            posture_kind=self.posture.bad_kind(now),
+            looking_down_minutes=self.posture.looking_down_minutes(now),
+            looking_down_caution_min=self.posture.tracker.rule.looking_down.caution_after_min,
         )
 
     def set_notify_mode(self, mode: str, now: datetime) -> None:
