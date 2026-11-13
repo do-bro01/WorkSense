@@ -63,6 +63,11 @@ class PostureClassifier:
             except Exception as exc:  # onnxruntime은 여러 종류의 예외를 낸다
                 print(f"[{TAG}] {path.name}을 열지 못해 규칙으로 판정합니다: {exc}")
                 return None
+            # meta.json만 새것이고 ONNX는 예전 것일 수 있다. 실제 입력 크기도 확인한다
+            width = sessions[name].get_inputs()[0].shape[-1]
+            if width != LENGTHS[name]:
+                print(f"[{TAG}] {path.name}의 입력 길이({width})가 코드({LENGTHS[name]})와 달라 규칙으로 판정합니다. 다시 학습하세요.")
+                return None
         names = " + ".join("얼굴+어깨" if n == "face_shoulder" else "얼굴" for n in sessions)
         print(f"[{TAG}] 학습한 자세 모델({names})로 판정합니다. 참가자 {meta.get('participants', '?')}명, 학습 {meta.get('trained_at', '?')}")
         return cls(sessions, list(CLASSES))

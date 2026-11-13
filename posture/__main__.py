@@ -102,6 +102,7 @@ class Runner:
         self.args = args
         self.hub = hub
         self.mode = args.mode
+        self.default_mode, self.default_interval = args.mode, args.interval  # 설정이 "자동"이면 돌아갈 값
         self.analyzer: Analyzer | None = None
         self.cam = cam if cam is not None else Camera(args.camera, args.backend)
         self.detector = detector if detector is not None else Detector()
@@ -159,12 +160,15 @@ class Runner:
 
     def apply_camera_settings(self, control: dict | None) -> None:
         """설정 화면에서 카메라 모드·간격을 골랐으면 따른다. 고르지 않았으면 실행 인자(OS 기본값)를 그대로 쓴다."""
-        if not control or not control.get("camera_mode"):
-            return
-        mode, interval = control["camera_mode"], control.get("camera_interval_sec") or self.args.interval
+        if not control:
+            return  # 서버를 못 읽었으면 지금 모드 그대로
+        if control.get("camera_mode"):
+            mode, interval = control["camera_mode"], control.get("camera_interval_sec") or self.args.interval
+        else:
+            mode, interval = self.default_mode, self.default_interval  # "자동": 실행 인자(OS 기본값)로 돌아간다
         if mode == self.mode and interval == self.args.interval:
             return
-        print(f"[{TAG}] 설정에 따라 {'계속 켜기' if mode == 'continuous' else f'가끔 켜기({interval}초 간격)'}로 바꿉니다.")
+        print(f"[{TAG}] 설정에 따라 {'계속 켜기' if mode == 'continuous' else f'가끔 켜기({interval}초 간격)'}로 분석합니다.")
         self.mode, self.args.interval = mode, interval
         if self.analyzer is not None:
             self.analyzer = Analyzer(self.analyzer.calibration_id, self.analyzer.baseline, mode)
@@ -187,7 +191,13 @@ class Runner:
         """학습한 모델의 (모델 이름, 자세 5가지 확률). 모델·기준값·얼굴이 없으면 None."""
         if self.classifier is None or self.analyzer is None or a.features is None or a.landmarks is None:
             return None
-        return self.classifier.classify(a.landmarks, a.features, self.analyzer.baseline)
+        try:
+            return self.classifier.classify(a.landmarks, a.features, self.analyzer.baseline)
+        except Exception as exc:  # onnxruntime 오류로 프로세스가 죽지 않게, 한 번 알리고 규칙으로 돌아간다
+            print(f"[{TAG}] 자세 모델 실행 오류로 규칙 판정으로 바꿉니다: {exc}")
+            self.classifier = None
+            self.hub.set_status(model=None)
+            return None
 
     def handle(self, a: Analysis) -> None:
         """분석 한 번: 라이브 뷰로 보내고, 수집 중이면 쌓고, 기준값 등록을 진행하고, 간격이 되면 서버로 보낸다."""
@@ -206,7 +216,8 @@ class Runner:
         self.hub.publish(frame_payload(t, status, a.landmarks, rel, baseline, model=model), jpeg)
         self.hub.record_add(t, a.landmarks, a.features)
         self.step_calibration(a.features)
-        if self.analyzer is not None and self.throttle.ready(time.monotonic()):
+        # 데이터 수집 중에는 다른 사람의 자세라 주인의 자세 기록·권고·평가에 섞이지 않게 보내지 않는다
+        if self.analyzer is not None and not self.hub.is_recording() and self.throttle.ready(time.monotonic()):
             self.send_features(a.features, a.frame, a.landmarks, class_fields(result[1], result[0]) if result else None)
         elif self.args.preview:
             self.show_preview(a)
@@ -272,10 +283,16 @@ class Runner:
             self.cam.close()
             self.hub.set_status(camera="closed")
 
-    def pause(self, reason: str) -> None:
-        self.close_camera()
+    def cancel_calibration(self, message: str) -> None:
+        """진행 중인 웹 기준값 등록을 끝내고 화면에 알린다 (안내가 '기록 중'에 멈춰 있지 않게)."""
+        if self.job is not None:
+            self.hub.publish_event("calibration", {"phase": "failed", "left": 0, "frames": 0, "total": 0, "message": message})
         self.job = None
         self.hub.finish_calibration()
+
+    def pause(self, reason: str) -> None:
+        self.close_camera()
+        self.cancel_calibration("일시정지되어 기준 자세 등록을 멈췄어요. 다시 시작한 뒤 등록해 주세요.")
         if reason != self.paused_for:
             print(f"[{TAG}] 일시정지({reason}): 카메라를 닫았습니다.")
             self.paused_for = reason
@@ -291,8 +308,7 @@ class Runner:
 
     def on_break(self) -> None:
         """휴식 중: 카메라를 잠깐 열어 사람이 있는지만 보고 닫는다. 돌아온 것이 확인되면 휴식을 끝낸다."""
-        self.job = None
-        self.hub.finish_calibration()
+        self.cancel_calibration("휴식 중이라 기준 자세 등록을 멈췄어요.")
         if self.paused_for != "break":
             print(f"[{TAG}] 휴식: {BREAK_CHECK_SEC:.0f}초마다 자리에 돌아왔는지만 확인합니다.")
             self.paused_for = "break"
@@ -302,13 +318,13 @@ class Runner:
             self.open_camera()
             items = burst(self.cam, self.detector, TAG)
         except CameraUnavailable:
-            items = []
+            items = None  # 다른 앱이 카메라를 쓰는 중: 자리에 있는지 알 수 없으니 이번 확인은 세지 않는다
         finally:
             self.close_camera()
-        person = combine_burst([a.features for a in items]) is not None
         self.hub.publish(frame_payload(now(), "paused", None, None, None, pause_reason="break"))
         self.send(make_sample(now(), self.mode, status="paused", pause_reason="break"))
-        if self.break_watch.see(person):
+        person = combine_burst([a.features for a in items]) is not None if items is not None else None
+        if person is not None and self.break_watch.see(person):
             try:
                 self.api.set_control(False)
             except httpx.HTTPError as exc:
@@ -369,8 +385,7 @@ class Runner:
 
     def camera_failed(self, exc: CameraUnavailable) -> None:
         self.close_camera()
-        self.job = None
-        self.hub.finish_calibration()
+        self.cancel_calibration("카메라를 열 수 없어 기준 자세 등록을 멈췄어요.")
         print(f"[{TAG}] {exc}")
         print(f"[{TAG}] {RETRY_SEC:.0f}초 뒤 다시 엽니다.")
         self.hub.publish(frame_payload(now(), "camera_unavailable", None, None, None))

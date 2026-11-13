@@ -15,6 +15,7 @@ SSE로 점 좌표·특징값·모델 확률·(영상 켬일 때) JPEG를 받아 
 import base64
 import json
 import threading
+import time
 from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +26,8 @@ from posture.dataset import DATASET_DIR, SegmentWriter, frame_record
 from posture.features import AbsoluteFeatures, Landmarks
 
 PING_SEC = 15.0  # 새 메시지가 없을 때 연결 유지용 주석을 보내는 간격
+MAX_RECORD_SEC = 180.0  # 수집 구간이 이보다 길면 버린다 (가장 긴 구간 90초의 2배). 화면이 끝을 못 알린 경우
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 BACKLOG = 64  # 느린 시청자를 위해 남겨 두는 최근 메시지 수
 
 
@@ -62,8 +65,10 @@ def frame_payload(
 class LiveHub:
     """분석 루프와 HTTP 스레드가 함께 쓰는 상태. 모든 접근은 잠금 안에서 한다."""
 
-    def __init__(self, dataset_root: Path = DATASET_DIR):
+    def __init__(self, dataset_root: Path = DATASET_DIR, max_record_sec: float = MAX_RECORD_SEC):
         self.dataset_root = Path(dataset_root)
+        self.max_record_sec = max_record_sec
+        self._record_started = 0.0
         self._cond = threading.Condition()
         self._seq = 0
         self._messages: deque[tuple[int, str, dict, bytes | None]] = deque(maxlen=BACKLOG)
@@ -124,6 +129,9 @@ class LiveHub:
             return
         with self._cond:
             if self._writer is not None:
+                if time.monotonic() - self._record_started > self.max_record_sec:
+                    self._abandon_recording("구간이 너무 길어 버렸습니다")
+                    return
                 self._writer.add(frame_record(t, lm, features))
                 self._recording["frames"] = self._writer.count
 
@@ -162,6 +170,14 @@ class LiveHub:
                 raise RuntimeError("이미 수집 중입니다")
             self._writer = SegmentWriter(self.dataset_root, participant, framing, pose, now)
             self._recording = {"participant": participant, "framing": framing, "pose": pose, "frames": 0}
+            self._record_started = time.monotonic()
+
+    def _abandon_recording(self, why: str) -> None:
+        """잠금 안에서 부른다. 화면이 끝을 알리지 못한 구간(새로고침, 탭 닫기)을 버려 카메라를 놓아준다."""
+        if self._writer is not None:
+            self._writer.discard()
+            print(f"[live] 수집 구간({self._recording}): {why}")
+        self._writer, self._recording = None, None
 
     def record_stop(self, discard: bool = False) -> dict:
         """수집 중이 아니면 RuntimeError."""
@@ -195,6 +211,9 @@ class LiveHub:
         with self._cond:
             self._viewers -= 1
             self._video_viewers -= video
+            # 수집 화면은 기록하는 동안 늘 라이브 뷰에 붙어 있다. 시청자가 모두 나갔으면 화면이 닫힌 것이다
+            if self._viewers == 0:
+                self._abandon_recording("수집 화면이 닫혀 버렸습니다")
 
     def _wait(self, after: int, timeout: float) -> list[tuple[int, str, dict, bytes | None]] | None:
         """after 다음 메시지들. 시간이 지나면 빈 목록, 닫혔으면 None."""
@@ -234,7 +253,24 @@ def _handler(hub: LiveHub):
                 return None
             return body if isinstance(body, dict) else None
 
+        def _allowed(self, post: bool) -> bool:
+            """이 노트북의 대시보드만 받는다. 다른 사이트의 요청(CSRF)과 DNS 리바인딩을 막는다."""
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            if host not in LOCAL_HOSTS:
+                self._json(403, {"detail": "로컬 대시보드에서만 쓸 수 있습니다"})
+                return False
+            origin = self.headers.get("Origin")
+            if origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
+                self._json(403, {"detail": "다른 사이트에서 온 요청입니다"})
+                return False
+            if post and "application/json" not in (self.headers.get("Content-Type") or ""):
+                self._json(415, {"detail": "Content-Type은 application/json이어야 합니다"})
+                return False
+            return True
+
         def do_GET(self) -> None:
+            if not self._allowed(post=False):
+                return
             url = urlparse(self.path)
             if url.path == "/stream":
                 video = parse_qs(url.query).get("video", ["0"])[0] == "1"
@@ -245,6 +281,8 @@ def _handler(hub: LiveHub):
                 self._json(404, {"detail": "없는 경로"})
 
         def do_POST(self) -> None:
+            if not self._allowed(post=True):
+                return
             path = urlparse(self.path).path
             body = self._body()
             if body is None:

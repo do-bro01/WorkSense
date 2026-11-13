@@ -462,5 +462,11 @@ class SettingsIn(_Strict):
     camera_interval_sec: Literal[5, 10, 30] = Field(default=10, description="가끔 켜기 간격")
 
 
-class SettingsOut(SettingsIn):
+class SettingsOut(_Strict):
+    """지금 쓰는 값. 설정 화면에서 바꾸지 않았으면 yaml 값이라 선택지 밖일 수 있다 (예: 45초)."""
+
+    posture_warning_after_sec: float
+    looking_down_caution_min: float
+    camera_mode: CameraMode | None = None
+    camera_interval_sec: int = 10
     updated_at: AwareDatetime | None = None

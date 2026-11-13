@@ -89,3 +89,15 @@ def test_classify_none_without_face_mesh(model_dir):
     clf = PostureClassifier.load(model_dir)
     lm = upright(shoulder_a=Point(540, 500))
     assert clf.classify(lm, compute_features(lm), BASE) is None
+
+
+def test_load_onnx_shape_mismatch_returns_none(tmp_path, capsys):
+    """meta.json은 새것인데 ONNX는 예전 것(입력 길이가 다름)이면 규칙으로."""
+    pytest.importorskip("torch")
+    from posture.train import export_onnx, train_mlp
+
+    rng = np.random.default_rng(0)
+    old = train_mlp(rng.normal(size=(50, FACE_INPUT_LEN + 3)).astype(np.float32), np.arange(50) % 5, epochs=1)
+    export_onnx(old, tmp_path / "posture_face.onnx", FACE_INPUT_LEN + 3)
+    write_meta(tmp_path, inputs={"face": FACE_INPUT_LEN})
+    assert PostureClassifier.load(tmp_path) is None

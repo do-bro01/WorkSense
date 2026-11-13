@@ -183,3 +183,59 @@ def test_status(live):
 def test_unknown_path_404(live):
     _, url, _ = live
     assert httpx.get(f"{url}/nope").status_code == 404
+
+
+# ---------- 최종 리뷰에서 나온 것 ----------
+
+
+def test_recording_discarded_when_last_viewer_leaves(live):
+    """수집 화면이 새로고침·닫히면(SSE가 모두 끊기면) 기록 중인 구간을 버린다. 카메라가 계속 켜져 있지 않게."""
+    hub, url, root = live
+    with httpx.Client(timeout=5) as c, c.stream("GET", f"{url}/stream") as r:
+        next(events(r))
+        assert httpx.post(f"{url}/record/start", json={"participant": "P3", "framing": "shoulders", "pose": "good"}).status_code == 200
+        lm, f = lm_and_features()
+        hub.record_add(NOW, lm, f)
+    deadline = time.monotonic() + 3
+    while hub.is_recording() and time.monotonic() < deadline:
+        hub.publish({"status": "ok"})
+        time.sleep(0.05)
+    assert not hub.is_recording()
+    assert not hub.wants_camera()
+    assert not any(root.rglob("*.gz"))
+    # 다시 들어와 시작하면 막히지 않는다
+    assert httpx.post(f"{url}/record/start", json={"participant": "P3", "framing": "shoulders", "pose": "good"}).status_code == 200
+
+
+def test_recording_discarded_after_max_seconds(tmp_path):
+    hub = LiveHub(dataset_root=tmp_path, max_record_sec=0.2)
+    hub.record_start("P3", "shoulders", "good", NOW)
+    lm, f = lm_and_features()
+    hub.record_add(NOW, lm, f)
+    time.sleep(0.3)
+    hub.record_add(NOW, lm, f)
+    assert not hub.is_recording()
+    assert not any(tmp_path.rglob("*.gz"))
+
+
+def test_rejects_foreign_host(live):
+    _, url, _ = live
+    assert httpx.get(f"{url}/status", headers={"Host": "evil.example:8001"}).status_code == 403
+
+
+def test_rejects_foreign_origin(live):
+    _, url, _ = live
+    r = httpx.post(f"{url}/calibrate", json={}, headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+
+
+def test_accepts_dashboard_origin(live):
+    _, url, _ = live
+    r = httpx.post(f"{url}/calibrate", json={}, headers={"Origin": "http://localhost:5173", "Host": "localhost:5173"})
+    assert r.status_code == 202
+
+
+def test_post_requires_json_content_type(live):
+    _, url, _ = live
+    r = httpx.post(f"{url}/calibrate", content=b"{}", headers={"Content-Type": "text/plain"})
+    assert r.status_code == 415

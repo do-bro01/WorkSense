@@ -181,7 +181,13 @@ export function CollectPage() {
         setLeft(Math.max(0, countdown - el))
         if (el < countdown) return
         setP('saving') // 요청이 끝날 때까지 다시 들어오지 않게
-        const res = await postLive('/record/start', { participant: pid, framing: step.framing, pose: step.pose })
+        const body = { participant: pid, framing: step.framing, pose: step.pose }
+        let res = await postLive('/record/start', body)
+        if (res.status === 409) {
+          // 이전에 끝나지 않은 구간이 남아 있다 (다른 탭 등). 버리고 다시 시작한다
+          await postLive('/record/stop', { discard: true })
+          res = await postLive('/record/start', body)
+        }
         if (!res.ok) {
           setMessage(`기록을 시작하지 못했어요: ${String(res.data.detail ?? res.status)}`)
           setP('ready')
@@ -200,6 +206,8 @@ export function CollectPage() {
         if (res.ok && frames > 0) {
           markDone(stepKey(step), frames)
           setMessage(`${POSE_GUIDE[step.pose].title}: 저장했어요 · 프레임 ${frames}개`)
+        } else if (res.status === 409) {
+          setMessage('연결이 끊겨 이 구간을 버렸어요. 다시 찍어 주세요.')
         } else {
           setMessage('얼굴을 찾지 못해 저장하지 않았어요. 화면 정면에 앉아 다시 찍어 주세요.')
         }

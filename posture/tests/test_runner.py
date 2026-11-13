@@ -19,6 +19,9 @@ from posture.client import ServerApi  # noqa: E402
 from posture.live import LiveHub  # noqa: E402
 from posture.tests.test_features import upright  # noqa: E402
 from posture.tests.test_landmarks_raw import FACE_MESH, POSE_POINTS  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+NOW_REC = datetime(2026, 11, 15, 14, 0, tzinfo=timezone.utc)
 
 
 class FakeCamera:
@@ -212,3 +215,98 @@ def test_camera_settings_from_server_switch_mode(setup):
     runner.check_server(force=True)
     assert runner.mode == "interval" and runner.args.interval == 5
     assert runner.throttle.period == 5
+
+
+# ---------- 최종 리뷰에서 나온 것 ----------
+
+
+def calibrate(runner, hub, app):
+    hub.request_calibration()
+    runner.check_server(force=True)
+    for _ in range(10):
+        runner.step()
+        if runner.analyzer is not None:
+            return
+
+
+class BrokenClassifier:
+    def classify(self, lm, current, base):
+        raise RuntimeError("[ONNXRuntimeError] INVALID_ARGUMENT")
+
+
+def test_classifier_error_falls_back_to_rule(setup):
+    runner, api, hub, cam, app, frames = setup
+    runner.classifier = BrokenClassifier()
+    calibrate(runner, hub, app)
+    runner.step()  # 예외로 프로세스가 죽지 않는다
+    assert runner.classifier is None
+    assert app.state.db.count("posture_readings") > 0
+
+
+def test_no_samples_sent_while_recording(setup):
+    """다른 사람 데이터를 수집하는 동안 주인의 자세 기록·권고에 섞이지 않게 서버로 보내지 않는다."""
+    runner, api, hub, cam, app, frames = setup
+    calibrate(runner, hub, app)
+    before = app.state.db.count("posture_readings")
+    hub.record_start("P5", "shoulders", "slouch", NOW_REC)
+    for _ in range(3):
+        runner.step()
+    assert app.state.db.count("posture_readings") == before
+    assert hub.record_stop()["frames"] > 0
+
+
+def test_camera_settings_auto_reverts_to_default(setup):
+    runner, api, hub, cam, app, frames = setup
+    put = lambda mode, sec: api.http.put("/api/settings", json={"posture_warning_after_sec": 30, "looking_down_caution_min": 20, "camera_mode": mode, "camera_interval_sec": sec})  # noqa: E731
+    put("interval", 5)
+    runner.check_server(force=True)
+    assert runner.mode == "interval"
+    put(None, 10)
+    runner.check_server(force=True)
+    assert runner.mode == "continuous" and runner.args.interval == 10
+    assert runner.throttle.period == 1 / runner.args.rate
+
+
+class FlakyCamera(FakeCamera):
+    fail = False
+
+    def open(self):
+        if self.fail:
+            from posture.camera import CameraUnavailable
+
+            raise CameraUnavailable("다른 앱이 쓰는 중")
+        super().open()
+
+
+def test_break_camera_unavailable_is_not_absence(setup, monkeypatch):
+    import posture.loop as loop_mod
+
+    runner, api, hub, cam, app, frames = setup
+    monkeypatch.setattr(loop_mod, "WARMUP_SEC", 0.0)
+    monkeypatch.setattr(loop_mod, "BURST_RATE", 200.0)
+    monkeypatch.setattr(main_mod, "BREAK_CHECK_SEC", 0.05)
+    flaky = FlakyCamera()
+    runner.cam = flaky
+    api.http.post("/api/control", json={"paused": True, "pause_reason": "break"})
+    runner.check_server(force=True)
+    flaky.fail = True  # 줌이 카메라를 쓰는 중 (사람은 자리에 있다)
+    runner.step()
+    flaky.fail = False
+    runner.step()
+    runner.step()
+    assert api.control()["paused"] is True  # 떠난 적이 없으니 휴식이 끝나지 않는다
+
+
+def test_pause_during_calibration_reports_failed(setup):
+    runner, api, hub, cam, app, frames = setup
+    events_seen = []
+    hub.publish_event = lambda name, data: events_seen.append((name, data))
+    runner.cal_seconds = 30.0
+    hub.request_calibration()
+    runner.check_server(force=True)
+    runner.step()  # 기준값 등록 시작
+    assert runner.job is not None
+    api.http.post("/api/control", json={"paused": True, "pause_reason": "meeting"})
+    runner.check_server(force=True)
+    runner.step()
+    assert events_seen[-1][0] == "calibration" and events_seen[-1][1]["phase"] == "failed"
