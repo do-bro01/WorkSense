@@ -24,6 +24,7 @@ function MoonIcon() {
 const NAV: [Route, string][] = [
   ['/', '대시보드'],
   ['/posture', '자세 보기'],
+  ['/collect', '데이터 수집'],
 ]
 
 // 위쪽 막대: 통합 상태를 한눈에 보여준다.

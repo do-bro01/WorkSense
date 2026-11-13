@@ -9,6 +9,7 @@ import { RecentInterventions } from './components/RecentInterventions'
 import { useTheme } from './useTheme'
 import { useHashRoute } from './useHashRoute'
 import { PosturePage } from './pages/PosturePage'
+import { CollectPage } from './pages/CollectPage'
 
 const TREND_MINUTES = 60
 
@@ -72,6 +73,7 @@ export default function App() {
       <Header context={context} onControlChange={refresh} theme={theme} onToggleTheme={toggle} route={route} />
       {error && <p className="error">서버에 연결할 수 없습니다: {error}</p>}
       {route === '/posture' && <PosturePage context={context} />}
+      {route === '/collect' && <CollectPage />}
       {route === '/' && context && <Dashboard context={context} refresh={refresh} />}
       {context && (
         <footer>
