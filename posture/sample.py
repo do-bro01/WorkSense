@@ -8,7 +8,7 @@ from posture.poses import BAD_CLASSES, CLASSES
 
 
 def class_fields(probs: dict[str, float], model: str) -> dict:
-    """모델 확률 → 서버 샘플 필드 (데이터형식 v1.1). label·bad_prob은 서버의 기존 판정 순서가 그대로 쓴다.
+    """모델 확률 → 서버 샘플 필드 (데이터형식 v1.3). label·bad_prob은 서버의 기존 판정 순서가 그대로 쓴다.
 
     나쁜 자세는 목 빼기·상체 숙이기뿐이다. 아래 보기는 label good이고, 서버가 시간을 따로 센다.
     """

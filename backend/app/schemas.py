@@ -113,7 +113,7 @@ class PostureSampleIn(_Strict):
     label: SampleLabel | None = None
     pause_reason: PauseReason | None = Field(default=None, description="status가 paused일 때만")
     calibration_id: int | None = Field(default=None, ge=1, description="특징값 계산에 쓴 기준값 번호")
-    # 학습한 자세 모델의 결과 (데이터형식 v1.1). 모델이 없으면 보내지 않는다
+    # 학습한 자세 모델의 결과 (데이터형식 v1.3). 모델이 없으면 보내지 않는다
     posture_class: PostureClass | None = Field(default=None, description="확률이 가장 높은 자세")
     class_probs: dict[PostureClass, float] | None = Field(default=None, description="자세 5가지 확률. 합은 1")
     model: PostureModel | None = Field(default=None, description="판정에 쓴 모델 (얼굴 / 얼굴+어깨)")
@@ -232,7 +232,7 @@ class PostureView(_Strict):
     since: AwareDatetime | None = Field(default=None, description="현재 상태가 된 시각")
     bad_minutes: float = Field(default=0, description="나쁜 자세로 보낸 누적 분")
     features: PostureFeatures | None = None
-    # 학습한 자세 모델이 있을 때 (데이터형식 v1.1)
+    # 학습한 자세 모델이 있을 때 (데이터형식 v1.3)
     kind: PostureClass | None = Field(default=None, description="마지막 샘플의 자세 종류")
     bad_kind: PostureClass | None = Field(default=None, description="이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)")
     looking_down_minutes: float = Field(default=0, description="아래 보기가 이어진 분")

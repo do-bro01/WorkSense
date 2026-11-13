@@ -185,7 +185,7 @@ class Database:
 
         if "head_top_ratio" not in columns("posture_readings"):
             self._conn.execute("ALTER TABLE posture_readings ADD COLUMN head_top_ratio REAL")
-        # 형식 v1.1: 자세 모델 결과. 서버를 다시 켤 때 아래 보기 시간과 나쁜 자세 종류를 복원하는 데 쓴다
+        # 형식 v1.3: 자세 모델 결과. 서버를 다시 켤 때 아래 보기 시간과 나쁜 자세 종류를 복원하는 데 쓴다
         have = columns("posture_readings")
         for name in ("posture_class", "class_probs", "model"):
             if name not in have:

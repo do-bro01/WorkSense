@@ -33,7 +33,7 @@ export interface PostureView {
   since: string | null
   bad_minutes: number
   features: PostureFeatures | null
-  // 학습한 자세 모델이 있을 때 (데이터형식 v1.1)
+  // 학습한 자세 모델이 있을 때 (데이터형식 v1.3)
   kind?: PostureClass | null
   bad_kind?: PostureClass | null
   looking_down_minutes?: number

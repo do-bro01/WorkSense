@@ -50,7 +50,7 @@ def test_analyzer_sends_no_person_when_face_not_found():
     assert PostureSampleIn.model_validate(a.sample(None, AT)).status.value == "no_person"
 
 
-# ---------- 모델 분류 결과 (설계 4.5, 데이터형식 v1.1) ----------
+# ---------- 모델 분류 결과 (설계 4.5, 데이터형식 v1.3) ----------
 
 from posture.sample import average_probs, class_fields  # noqa: E402
 
