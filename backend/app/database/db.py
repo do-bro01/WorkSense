@@ -55,7 +55,10 @@ CREATE TABLE IF NOT EXISTS posture_readings (
     label TEXT,
     pause_reason TEXT,
     calibration_id INTEGER,
-    head_top_ratio REAL
+    head_top_ratio REAL,
+    posture_class TEXT,
+    class_probs TEXT,
+    model TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_posture_captured_at ON posture_readings (captured_at);
 
@@ -174,6 +177,11 @@ class Database:
 
         if "head_top_ratio" not in columns("posture_readings"):
             self._conn.execute("ALTER TABLE posture_readings ADD COLUMN head_top_ratio REAL")
+        # 형식 v1.1: 자세 모델 결과. 서버를 다시 켤 때 아래 보기 시간과 나쁜 자세 종류를 복원하는 데 쓴다
+        have = columns("posture_readings")
+        for name in ("posture_class", "class_probs", "model"):
+            if name not in have:
+                self._conn.execute(f"ALTER TABLE posture_readings ADD COLUMN {name} TEXT")
         old = columns("calibrations")
         if old and "head_top" not in old:
             last_id = self._conn.execute("SELECT MAX(id) FROM calibrations").fetchone()[0]
@@ -253,8 +261,8 @@ class Database:
         self._write(
             "INSERT INTO posture_readings (captured_at, received_at, status, camera_mode, "
             + ", ".join(FEATURE_COLUMNS)
-            + ", bad_prob, label, pause_reason, calibration_id) VALUES ("
-            + ", ".join("?" * (len(FEATURE_COLUMNS) + 8))
+            + ", bad_prob, label, pause_reason, calibration_id, posture_class, class_probs, model) VALUES ("
+            + ", ".join("?" * (len(FEATURE_COLUMNS) + 11))
             + ")",
             (
                 _iso(sample.captured_at),
@@ -266,6 +274,9 @@ class Database:
                 sample.label.value if sample.label else None,
                 sample.pause_reason.value if sample.pause_reason else None,
                 sample.calibration_id,
+                sample.posture_class.value if sample.posture_class else None,
+                json.dumps({k.value: v for k, v in sample.class_probs.items()}) if sample.class_probs else None,
+                sample.model.value if sample.model else None,
             ),
         )
 
@@ -284,6 +295,9 @@ class Database:
             label=row["label"],
             pause_reason=row["pause_reason"],
             calibration_id=row["calibration_id"],
+            posture_class=row["posture_class"],
+            class_probs=json.loads(row["class_probs"]) if row["class_probs"] else None,
+            model=row["model"],
         )
 
     def postures_between(self, start: datetime, end: datetime) -> list[PostureSampleIn]:

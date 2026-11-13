@@ -52,6 +52,24 @@ class SampleLabel(str, Enum):
     bad = "bad"
 
 
+class PostureClass(str, Enum):
+    """자세 모델이 구별하는 자세 5가지 (설계 2026-11-13). 나쁜 자세는 neck_forward, slouch다."""
+
+    good = "good"
+    closer = "closer"
+    neck_forward = "neck_forward"
+    slouch = "slouch"
+    looking_down = "looking_down"
+
+
+class PostureModel(str, Enum):
+    face = "face"  # 얼굴 점만 (어깨가 안 보일 때)
+    face_shoulder = "face_shoulder"
+
+
+PROBS_SUM_TOLERANCE = 0.01
+
+
 class PauseReason(str, Enum):
     meeting = "meeting"
     screen_locked = "screen_locked"
@@ -94,14 +112,24 @@ class PostureSampleIn(_Strict):
     label: SampleLabel | None = None
     pause_reason: PauseReason | None = Field(default=None, description="status가 paused일 때만")
     calibration_id: int | None = Field(default=None, ge=1, description="특징값 계산에 쓴 기준값 번호")
+    # 학습한 자세 모델의 결과 (데이터형식 v1.1). 모델이 없으면 보내지 않는다
+    posture_class: PostureClass | None = Field(default=None, description="확률이 가장 높은 자세")
+    class_probs: dict[PostureClass, float] | None = Field(default=None, description="자세 5가지 확률. 합은 1")
+    model: PostureModel | None = Field(default=None, description="판정에 쓴 모델 (얼굴 / 얼굴+어깨)")
 
     @model_validator(mode="after")
     def _fields_match_status(self) -> Self:
+        model_fields = (self.posture_class, self.class_probs, self.model)
         if self.status is PostureStatus.ok:
             if self.features is None:
                 raise ValueError("status가 ok이면 features가 있어야 한다")
-        elif any(v is not None for v in (self.features, self.bad_prob, self.label)):
-            raise ValueError("status가 ok가 아니면 features, bad_prob, label을 보내지 않는다")
+        elif any(v is not None for v in (self.features, self.bad_prob, self.label, *model_fields)):
+            raise ValueError("status가 ok가 아니면 features, bad_prob, label, 모델 결과를 보내지 않는다")
+        if self.class_probs is not None:
+            if any(not 0 <= p <= 1 for p in self.class_probs.values()):
+                raise ValueError("class_probs의 확률은 0~1이어야 한다")
+            if abs(sum(self.class_probs.values()) - 1) > PROBS_SUM_TOLERANCE:
+                raise ValueError("class_probs의 합은 1이어야 한다")
         if (self.status is PostureStatus.paused) != (self.pause_reason is not None):
             raise ValueError("pause_reason은 status가 paused일 때만, 반드시 함께 보낸다")
         return self

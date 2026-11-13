@@ -63,3 +63,14 @@ def test_opening_twice_is_harmless(tmp_path):
     make_old_db(path)
     Database(path).close()
     Database(path).close()
+
+
+def test_migration_adds_posture_model_columns(tmp_path):
+    path = tmp_path / "old.db"
+    make_old_db(path)
+    Database(path).close()
+    cols = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(posture_readings)")}
+    assert {"posture_class", "class_probs", "model"} <= cols
+    db = Database(path)  # 두 번 열어도 괜찮다
+    rows = db.postures_since(datetime(2026, 11, 1, tzinfo=timezone.utc))
+    assert rows[0].posture_class is None
