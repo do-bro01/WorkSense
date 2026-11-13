@@ -13,6 +13,7 @@ import {
   PARTICIPANT_RE,
   POSE_GUIDE,
   SEGMENT_SEC,
+  angleTip,
   nextStep,
   stepKey,
   type Framing,
@@ -295,6 +296,11 @@ export function CollectPage() {
               {phase === 'recording' && (
                 <div className="collect-rec">
                   <p>기록 중 · {Math.ceil(left)}초 남음</p>
+                  {(() => {
+                    const total = fast ? FAST_SEGMENT_SEC : SEGMENT_SEC[step.pose]
+                    const tip = angleTip(step.pose, 1 - left / total)
+                    return tip && <p className="collect-tip" role="status">{tip}</p>
+                  })()}
                   <span className="cal-track">
                     <span
                       className="cal-fill"
