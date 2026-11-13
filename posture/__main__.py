@@ -30,6 +30,7 @@ import httpx
 from posture import preview
 from posture.calibration_job import CalibrationJob, SendThrottle
 from posture.camera import Camera, CameraUnavailable
+from posture.classifier import PostureClassifier
 from posture.client import DEFAULT_URL, ServerApi
 from posture.download_models import ensure_models
 from posture.features import AbsoluteFeatures, to_relative
@@ -37,7 +38,7 @@ from posture.landmarks import Detector
 from posture.live import LiveHub, LiveServer, frame_payload
 from posture.loop import Analysis, analyze, burst
 from posture.modes import combine_burst, default_mode, pause_reason
-from posture.sample import Analyzer, make_sample
+from posture.sample import Analyzer, average_probs, class_fields, make_sample
 
 TAG = "posture"
 REPORT_SEC = 60.0  # 이 간격마다 보낸 개수를 한 줄 출력한다
@@ -91,8 +92,8 @@ def encode_jpeg(frame) -> bytes | None:
 class Runner:
     """서버 확인 → (멈춤) paused 전송 / (라이브·계속 켜기) 연속 분석 / (가끔 켜기) 한 번 분석 / (기준값 없음) 대기를 반복한다."""
 
-    def __init__(self, api: ServerApi, args, hub: LiveHub, cam=None, detector=None):
-        """cam, detector는 테스트에서 가짜를 넣을 때만 준다."""
+    def __init__(self, api: ServerApi, args, hub: LiveHub, cam=None, detector=None, classifier: PostureClassifier | None = None):
+        """cam, detector는 테스트에서 가짜를 넣을 때만 준다. classifier가 없으면 서버가 규칙으로 판정한다."""
         self.api = api
         self.args = args
         self.hub = hub
@@ -101,6 +102,7 @@ class Runner:
         self.cam = cam if cam is not None else Camera(args.camera, args.backend)
         self.detector = detector if detector is not None else Detector()
         self.cal_countdown, self.cal_seconds = CAL_COUNTDOWN_SEC, CAL_SECONDS
+        self.classifier = classifier
         self.paused_for: str | None = None  # 지금 멈춰 있는 이유. 바뀔 때만 출력한다
         self.reason: str | None = None  # 마지막으로 읽은 일시정지 이유
         self.checked = 0.0  # 마지막 서버 확인 시각 (monotonic)
@@ -161,26 +163,36 @@ class Runner:
 
     # --- 분석 결과 처리 ---
 
+    def classify(self, a: Analysis) -> tuple[str, dict[str, float]] | None:
+        """학습한 모델의 (모델 이름, 자세 5가지 확률). 모델·기준값·얼굴이 없으면 None."""
+        if self.classifier is None or self.analyzer is None or a.features is None or a.landmarks is None:
+            return None
+        return self.classifier.classify(a.landmarks, a.features, self.analyzer.baseline)
+
     def handle(self, a: Analysis) -> None:
         """분석 한 번: 라이브 뷰로 보내고, 수집 중이면 쌓고, 기준값 등록을 진행하고, 간격이 되면 서버로 보낸다."""
         t = now()
         rel = to_relative(a.features, self.analyzer.baseline) if (self.analyzer and a.features) else None
+        result = self.classify(a)
+        model = {"name": result[0], "probs": {k: round(v, 4) for k, v in result[1].items()}} if result else None
+        if result:
+            self.hub.set_status(model=result[0])
         if self.analyzer is None:
             status = "waiting_calibration"
         else:
             status = "ok" if a.features is not None else "no_person"
         baseline = self.analyzer.baseline if self.analyzer else None
         jpeg = encode_jpeg(a.frame) if self.hub.video_viewers else None
-        self.hub.publish(frame_payload(t, status, a.landmarks, rel, baseline), jpeg)
+        self.hub.publish(frame_payload(t, status, a.landmarks, rel, baseline, model=model), jpeg)
         self.hub.record_add(t, a.landmarks, a.features)
         self.step_calibration(a.features)
         if self.analyzer is not None and self.throttle.ready(time.monotonic()):
-            self.send_features(a.features, a.frame, a.landmarks)
+            self.send_features(a.features, a.frame, a.landmarks, class_fields(result[1], result[0]) if result else None)
         elif self.args.preview:
             self.show_preview(a)
 
-    def send_features(self, features, frame=None, landmarks=None) -> None:
-        latest = self.send(self.analyzer.sample(features, now()))
+    def send_features(self, features, frame=None, landmarks=None, model_fields: dict | None = None) -> None:
+        latest = self.send(self.analyzer.sample(features, now(), model_fields if features is not None else None))
         self.sent += 1
         self.no_face += features is None
         if latest is not None and latest != self.analyzer.calibration_id:
@@ -281,10 +293,13 @@ class Runner:
         finally:
             self.close_camera()  # 다른 앱(줌·팀즈)이 쓸 수 있게 바로 놓아준다
         last = items[-1] if items else None
+        results = [r for r in (self.classify(a) for a in items) if r is not None]
+        probs = average_probs([r[1] for r in results])
         self.send_features(
             combine_burst([a.features for a in items]),
             last.frame if last else None,
             last.landmarks if last else None,
+            class_fields(probs, results[-1][0]) if probs else None,
         )
         self.wait(self.args.interval - (time.monotonic() - started))
 
@@ -373,7 +388,7 @@ def main() -> None:
             print(f"[{TAG}] 라이브 뷰 서버: http://127.0.0.1:{port}")
     try:
         with httpx.Client(base_url=args.url, timeout=3.0) as http:
-            Runner(ServerApi(http), args, hub).run()
+            Runner(ServerApi(http), args, hub, classifier=PostureClassifier.load()).run()
     finally:
         if server is not None:
             server.stop()

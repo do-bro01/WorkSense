@@ -126,3 +126,27 @@ def test_server_down_keeps_live_view(tmp_path, monkeypatch):
         runner.step()
     assert frames and frames[-1]["status"] == "waiting_calibration"
     assert len(frames[-1]["face"]) == 478
+
+
+class FakeClassifier:
+    def classify(self, lm, current, base):
+        return "face_shoulder", {"good": 0.05, "closer": 0.05, "neck_forward": 0.8, "slouch": 0.05, "looking_down": 0.05}
+
+
+def test_model_probs_reach_live_view_and_samples(setup, monkeypatch):
+    runner, api, hub, cam, app, frames = setup
+    sent = []
+    orig_send = api.send
+    monkeypatch.setattr(api, "send", lambda sample: (sent.append(sample), orig_send(sample))[1])
+    runner.classifier = FakeClassifier()
+    hub.request_calibration()
+    runner.check_server(force=True)
+    for _ in range(10):
+        runner.step()
+        if any(s.get("posture_class") for s in sent):
+            break
+    ok = [f for f in frames if f["status"] == "ok"]
+    assert ok and ok[-1]["model"]["name"] == "face_shoulder"
+    assert ok[-1]["model"]["probs"]["neck_forward"] == 0.8
+    with_model = [s for s in sent if s.get("posture_class")]
+    assert with_model and with_model[-1]["label"] == "bad" and with_model[-1]["model"] == "face_shoulder"
