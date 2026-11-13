@@ -237,6 +237,11 @@ def current_context(request: Request) -> ContextOut:
         since=pm.since(now),
         bad_minutes=snap.bad_sample_minutes,
         features=sample.features if sample else None,
+        kind=pm.kind(now),
+        bad_kind=pm.bad_kind(now),
+        looking_down_minutes=pm.looking_down_minutes(now),
+        class_probs=sample.class_probs if sample and not pm.is_stale(now) else None,
+        model=sample.model if sample and not pm.is_stale(now) else None,
     )
     mode = ModeView(camera_mode=sample.camera_mode if sample else None)
     control = _control(request).state(now)

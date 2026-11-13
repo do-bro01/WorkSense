@@ -25,3 +25,14 @@ class PostureMonitor:
 
     def since(self, now: datetime) -> datetime | None:
         return None if self.is_stale(now) else self.tracker.since
+
+    def kind(self, now: datetime) -> str | None:
+        """마지막 샘플의 자세 종류 (모델이 있을 때)."""
+        return None if self.is_stale(now) else self.tracker.kind
+
+    def bad_kind(self, now: datetime) -> str | None:
+        """이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)."""
+        return None if self.is_stale(now) else self.tracker.bad_kind
+
+    def looking_down_minutes(self, now: datetime) -> float:
+        return 0.0 if self.is_stale(now) else self.tracker.looking_down_minutes(now)

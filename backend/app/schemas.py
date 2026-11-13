@@ -230,6 +230,12 @@ class PostureView(_Strict):
     since: AwareDatetime | None = Field(default=None, description="현재 상태가 된 시각")
     bad_minutes: float = Field(default=0, description="나쁜 자세로 보낸 누적 분")
     features: PostureFeatures | None = None
+    # 학습한 자세 모델이 있을 때 (데이터형식 v1.1)
+    kind: PostureClass | None = Field(default=None, description="마지막 샘플의 자세 종류")
+    bad_kind: PostureClass | None = Field(default=None, description="이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)")
+    looking_down_minutes: float = Field(default=0, description="아래 보기가 이어진 분")
+    class_probs: dict[PostureClass, float] | None = None
+    model: PostureModel | None = None
 
 
 class SessionView(_Strict):

@@ -20,3 +20,9 @@ classification:
   rule:
     head_top_ratio_max: 1.15
     head_pitch_delta_deg_max: 20
+
+# 아래 보기(필기·읽기)는 나쁜 자세 시간에 넣지 않고 따로 센다 (설계 2026-11-13 6.2).
+# 학습한 자세 모델이 looking_down을 보낼 때만 쓴다.
+looking_down:
+  caution_after_min: 20   # 아래 보기가 이만큼 이어지면 권고 대상 ("자료를 눈높이로")
+  recover_sec: 30         # 다른 자세가 이만큼 이어져야 아래 보기 시간이 초기화된다 (잠깐 고개 드는 것은 무시)

@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 from backend.app.analysis.environment import Band, MetricRule
-from backend.app.analysis.posture import ClassifyRule, PostureRule
+from backend.app.analysis.posture import ClassifyRule, LookingDownRule, PostureRule
 from backend.app.analysis.session import SessionRule
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,6 +54,10 @@ def load_posture_rule(path: Path = DEFAULT_POSTURE_CONFIG) -> tuple[PostureRule,
             bad_prob_threshold=float(cls["bad_prob_threshold"]),
             head_top_ratio_max=float(cls["rule"]["head_top_ratio_max"]),
             head_pitch_delta_deg_max=float(cls["rule"]["head_pitch_delta_deg_max"]),
+        ),
+        looking_down=LookingDownRule(
+            caution_after_min=float(raw.get("looking_down", {}).get("caution_after_min", 20)),
+            recover_sec=float(raw.get("looking_down", {}).get("recover_sec", 30)),
         ),
     )
     if rule.warning_after_sec >= rule.bad_after_sec:
