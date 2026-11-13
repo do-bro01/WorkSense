@@ -27,7 +27,8 @@ export const FRAMING_GUIDE: Record<Framing, { title: string; body: string }> = {
   },
   head_only: {
     title: '구도 B · 머리만 나오게',
-    body: '화면을 뒤로 조금 젖히거나 가까이 앉아서 머리만 나오게 해 주세요. 어깨선이 잡히지 않으면 돼요.',
+    body:
+      '이번에는 앉는 높이를 바꿔 주세요. 의자 높이를 바꾸거나 노트북 아래에 책을 받쳐 주세요. 그다음 화면을 뒤로 조금 젖히거나 가까이 앉아서 머리만 나오게 해 주세요. 어깨선이 잡히지 않으면 돼요.',
   },
 }
 
