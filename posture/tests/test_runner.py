@@ -150,6 +150,9 @@ def test_model_probs_reach_live_view_and_samples(setup, monkeypatch):
     assert ok[-1]["model"]["probs"]["neck_forward"] == 0.8
     with_model = [s for s in sent if s.get("posture_class")]
     assert with_model and with_model[-1]["label"] == "bad" and with_model[-1]["model"] == "face_shoulder"
+    # 서버(데이터형식 v1.3)가 받아 저장했다
+    stored = app.state.db.latest_posture()
+    assert stored.posture_class.value == "neck_forward" and stored.model.value == "face_shoulder"
 
 
 class SwitchDetector(FakeDetector):
