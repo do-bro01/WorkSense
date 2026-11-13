@@ -128,6 +128,7 @@ def load_context_config(path: Path = DEFAULT_CONTEXT_CONFIG):
             ignore_streak=int(raw["interventions"]["ignore_streak"]),
             cooldown_multiplier=float(raw["interventions"]["cooldown_multiplier"]),
             max_multiplier=float(raw["interventions"]["max_multiplier"]),
+            escalate_co2_ppm=float(raw["interventions"].get("escalate_co2_ppm", 500)),
         ),
     )
 

@@ -47,7 +47,8 @@ def test_break_is_followed_when_a_break_starts():
     p = pending("take_break_and_ventilate", co2=1450)
     assert judge(p, situation(3, on_break=True), ICFG) == "followed"
     assert judge(p, situation(6, break_count=1), ICFG) == "followed"
-    assert judge(p, situation(3), ICFG) == "pending"
+    # CO2가 그대로면 휴식만 따름으로 본다 (CO2가 떨어지고 자세가 좋아진 경우는 test_escalation.py)
+    assert judge(p, situation(3, co2_ppm=1450), ICFG) == "pending"
 
 
 def test_ventilate_followed_by_co2_drop_or_leaving_ventilate_state():

@@ -30,7 +30,14 @@ class PendingIntervention:
 
 def _followed(p: PendingIntervention, sit: Situation, cfg: InterventionConfig) -> bool:
     action = p.action
-    if action in ("take_break", "take_break_and_ventilate"):
+    if action == "take_break_and_ventilate":
+        if sit.on_break or sit.break_count > p.baseline.break_count:
+            return True
+        # 창문만 열고 자리로 돌아와 자세를 고친 경우도 따른 것으로 본다
+        before, now = p.baseline.co2_ppm, sit.co2_ppm
+        dropped = before is not None and now is not None and before - now >= cfg.co2_drop_ppm
+        return dropped and sit.posture_state == "good"
+    if action == "take_break":
         return sit.on_break or sit.break_count > p.baseline.break_count
     if action == "ventilate":
         if sit.co2_state != "ventilate":

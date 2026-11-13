@@ -53,6 +53,7 @@ class InterventionConfig:
     ignore_streak: int
     cooldown_multiplier: float
     max_multiplier: float
+    escalate_co2_ppm: float = 500  # 무시가 이어졌어도 CO2가 이만큼 더 오르면 늘어난 배율 없이 다시 알린다
 
 
 @dataclass(frozen=True)
@@ -311,6 +312,8 @@ class Recommender:
     _last_any: datetime | None = field(default=None, repr=False)
     _separate_shown: dict[str, tuple[Rule, Recommendation]] = field(default_factory=dict, repr=False)
     _mode: str = field(default=COMBINED, repr=False)
+    # 행동별로 마지막 권고를 낼 때의 이슈 심각도와 CO2 (상황이 더 나빠졌는지 보려고). 메모리에만 둔다
+    _issued_snapshot: dict[str, tuple[dict[IssueType, int], int | None]] = field(default_factory=dict, repr=False)
 
     def step(self, sit: Situation, mode: str = COMBINED) -> StepResult:
         if mode != self._mode:
@@ -328,7 +331,7 @@ class Recommender:
             self._current, self._current_rule = None, None
             return StepResult(issues, None)
 
-        if self._can_issue(match.rule, sit.now):
+        if self._can_issue(match.rule, sit.now, escalated=self._escalated(match, sit)):
             rec = self._issue(match, sit)
             self._current, self._current_rule = rec, match.rule
             return StepResult(issues, rec, ((rec, match.rule.id),))
@@ -346,7 +349,7 @@ class Recommender:
         new, shown = [], {}
         for match in single_issue_matches(issues, sit, self.cfg.rules):
             rule = match.rule
-            if self._can_issue(rule, sit.now, use_global=False):
+            if self._can_issue(rule, sit.now, use_global=False, escalated=self._escalated(match, sit)):
                 rec = self._issue(match, sit)
                 new.append((rec, rule.id))
                 shown[rule.id] = (rule, rec)
@@ -367,19 +370,36 @@ class Recommender:
         )
         self._last_by_action[rec.action] = sit.now
         self._last_any = sit.now
+        self._issued_snapshot[rec.action] = ({i.type: SEVERITY_ORDER[i.severity] for i in match.issues}, sit.co2_ppm)
         return rec
+
+    def _escalated(self, match: Match, sit: Situation) -> bool:
+        """같은 행동을 마지막으로 냈을 때보다 상황이 나빠졌는가: 쓰인 이슈의 심각도가 올랐거나 CO2가 많이 올랐다."""
+        snap = self._issued_snapshot.get(match.rule.action)
+        if snap is None:
+            return False
+        severities, co2_before = snap
+        if any(i.type in severities and SEVERITY_ORDER[i.severity] > severities[i.type] for i in match.issues):
+            return True
+        return (
+            co2_before is not None
+            and sit.co2_ppm is not None
+            and sit.co2_ppm - co2_before >= self.cfg.interventions.escalate_co2_ppm
+        )
 
     def restore(self, last_by_action: dict[str, datetime], last_any: datetime | None) -> None:
         """서버를 다시 켰을 때 개입 로그에서 마지막 권고 시각을 되살린다."""
         self._last_by_action = dict(last_by_action)
         self._last_any = last_any
 
-    def _cooldown(self, rule: Rule) -> timedelta:
-        return timedelta(minutes=rule.cooldown_min * self.cooldown_multiplier(rule.action))
+    def _cooldown(self, rule: Rule, escalated: bool = False) -> timedelta:
+        """무시가 이어지면 늘어난 배율을 쓴다. 상황이 더 나빠졌으면(escalated) 기본 쿨다운만 쓴다."""
+        multiplier = 1.0 if escalated else self.cooldown_multiplier(rule.action)
+        return timedelta(minutes=rule.cooldown_min * multiplier)
 
-    def _can_issue(self, rule: Rule, now: datetime, use_global: bool = True) -> bool:
+    def _can_issue(self, rule: Rule, now: datetime, use_global: bool = True, escalated: bool = False) -> bool:
         last = self._last_by_action.get(rule.action)
-        if last is not None and now - last < self._cooldown(rule):
+        if last is not None and now - last < self._cooldown(rule, escalated):
             return False
         if use_global and self._last_any is not None and now - self._last_any < timedelta(minutes=self.cfg.global_cooldown_min):
             return False

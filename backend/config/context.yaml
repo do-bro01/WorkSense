@@ -142,3 +142,5 @@ interventions:
   ignore_streak: 2            # 같은 권고를 연속 이만큼 무시하면 쿨다운을 늘린다
   cooldown_multiplier: 2      # 늘릴 때 곱하는 값
   max_multiplier: 4           # 최대 배율. 한 번 따르면 원래대로 돌아간다
+  escalate_co2_ppm: 500       # 늘어난 배율 중이라도, 그 권고에 쓰인 이슈의 심각도가 오르거나 CO2가 이만큼 더 오르면
+                              # 기본 쿨다운만 지나면 다시 알린다 (전체 간격 10분은 그대로)
