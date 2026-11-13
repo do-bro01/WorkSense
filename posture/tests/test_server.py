@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,7 +10,8 @@ from backend.app.main import create_app
 from backend.tests.conftest import FakeClock
 from posture.client import ServerApi
 from posture.features import AbsoluteFeatures
-from posture.sample import Analyzer
+from posture.modes import pause_reason
+from posture.sample import Analyzer, make_sample
 
 BASE = AbsoluteFeatures(face_scale=0.1, head_top=0.3, head_pitch_deg=-2.0, neck=0.75, shoulder_height=0.7, shoulder_tilt_deg=0.0)
 GOOD = BASE
@@ -75,3 +77,23 @@ def test_response_tells_when_calibration_changed(api, clock):
     clock.advance(1)
     new_id = api.save_calibration(GOOD, clock.now + timedelta(seconds=1), duration_sec=30, sample_count=60)
     assert stream(api, clock, analyzer, GOOD, 1) == new_id != old_id
+
+
+def test_control_follows_dashboard_pause(api):
+    assert pause_reason(api.control()) is None
+    api.http.post("/api/control", json={"paused": True, "pause_reason": "meeting"})
+    assert pause_reason(api.control()) == "meeting"
+    api.http.post("/api/control", json={"paused": False})
+    assert pause_reason(api.control()) is None
+
+
+def test_control_unreachable_is_none():
+    with httpx.Client(base_url="http://127.0.0.1:9", timeout=0.5) as http:  # 아무도 듣지 않는 포트
+        assert ServerApi(http).control() is None
+
+
+def test_paused_sample_shows_on_dashboard(api, clock):
+    clock.advance(1)
+    api.send(make_sample(clock.now, "interval", status="paused", pause_reason="screen_locked"))
+    mode = api.http.get("/api/context/current").json()["mode"]
+    assert mode["paused"] is True and mode["pause_reason"] == "screen_locked"
