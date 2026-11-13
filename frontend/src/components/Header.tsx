@@ -1,6 +1,7 @@
 import type { ContextOut } from '../types'
 import { PAUSE_LABELS } from '../format'
 import type { Theme } from '../useTheme'
+import type { Route } from '../useHashRoute'
 import { ControlButtons } from './ControlButtons'
 
 function SunIcon() {
@@ -20,17 +21,24 @@ function MoonIcon() {
   )
 }
 
+const NAV: [Route, string][] = [
+  ['/', '대시보드'],
+  ['/posture', '자세 보기'],
+]
+
 // 위쪽 막대: 통합 상태를 한눈에 보여준다.
 export function Header({
   context,
   onControlChange,
   theme,
   onToggleTheme,
+  route,
 }: {
   context: ContextOut | null
   onControlChange: () => void
   theme: Theme
   onToggleTheme: () => void
+  route: Route
 }) {
   let badge = { text: '연결 중', tone: 'muted' }
   if (context) {
@@ -53,6 +61,13 @@ export function Header({
         <span className="brand-mark" aria-hidden="true" />
         WorkSense
       </span>
+      <nav className="nav" aria-label="화면">
+        {NAV.map(([path, text]) => (
+          <a key={path} href={`#${path}`} aria-current={route === path ? 'page' : undefined}>
+            {text}
+          </a>
+        ))}
+      </nav>
       <span className="badges">
         {context && (
           <span className="links" title="센서·카메라 연결 상태">
