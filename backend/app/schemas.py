@@ -376,7 +376,7 @@ class InterventionFeedbackIn(_Strict):
 
 
 class UserResponse(str, Enum):
-    done = "done"  # 했어요
+    done = "done"  # 했습니다
     snooze = "snooze"  # 10분 뒤에
 
 

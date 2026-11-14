@@ -44,14 +44,14 @@ export function ControlButtons({ mode, onChange }: { mode: ModeView; onChange: (
       <button
         disabled={busy}
         onClick={() => send({ paused: true, pause_reason: 'meeting' })}
-        title="회의 중에는 카메라와 알림을 멈춰요. 자리에 있는 것으로 보고 작업 시간은 계속 세요."
+        title="회의 중에는 카메라와 알림을 멈춥니다. 자리에 있는 것으로 보고 작업 시간은 계속 셉니다."
       >
         회의 모드
       </button>
       <button
         disabled={busy}
         onClick={() => send({ paused: true, pause_reason: 'break' })}
-        title="쉬는 동안 알림을 멈추고 휴식으로 세요. 자리를 떠났다가 돌아오면 자동으로 다시 시작해요."
+        title="쉬는 동안 알림을 멈추고 휴식으로 셉니다. 자리를 떠났다가 돌아오면 자동으로 다시 시작합니다."
       >
         휴식
       </button>

@@ -5,9 +5,9 @@ from backend.app.analysis.intervention import Baseline, PendingIntervention, jud
 from backend.app.schemas import IssueType
 from backend.tests.test_context_rules import CFG, ago, situation
 
-NECK_MSG = "목이 화면 쪽으로 나와 있어요. 턱을 당기고 어깨를 펴 주세요."
-SLOUCH_MSG = "상체가 앞으로 숙여져 있어요. 의자 깊이 앉아 등을 펴 주세요."
-LOOK_UP_MSG = "고개를 오래 숙이고 있었어요. 자료를 눈높이로 올리고 목을 한 번 풀어 주세요."
+NECK_MSG = "목이 화면 쪽으로 나와 있습니다. 턱을 당기고 어깨를 펴 주세요."
+SLOUCH_MSG = "상체가 앞으로 숙여져 있습니다. 의자 깊이 앉아 등을 펴 주세요."
+LOOK_UP_MSG = "고개를 오래 숙이고 있었습니다. 자료를 눈높이로 올리고 목을 한 번 풀어 주세요."
 
 
 def posture(kind, **kw):

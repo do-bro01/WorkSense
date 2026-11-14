@@ -61,12 +61,12 @@ function Intro({ onStart }: { onStart: (pid: string) => void }) {
   return (
     <section className="card collect-intro rise">
       <h2>데이터 수집</h2>
-      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모아요. 한 사람에 20분쯤 걸려요.</p>
+      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모읍니다. 한 사람에 20분쯤 걸립니다.</p>
       <ul className="collect-points">
-        <li>화면 안내를 따라 자세 6가지를 두 가지 구도로 취해요. 자세마다 "시작"을 누르면 3초 뒤 기록해요.</li>
-        <li>기록 시작과 끝은 소리로 알려 드려요. 소리를 켜 주세요.</li>
-        <li>노트와 펜을 준비해 주세요. 마지막 자세는 필기예요.</li>
-        <li>영상과 사진은 저장하지 않아요. 얼굴·어깨 점의 좌표와 자세 이름만 이 노트북에 저장해요.</li>
+        <li>화면 안내를 따라 자세 6가지를 두 가지 구도로 취합니다. 자세마다 "시작"을 누르면 3초 뒤 기록합니다.</li>
+        <li>기록 시작과 끝은 소리로 알려 드립니다. 소리를 켜 주세요.</li>
+        <li>노트와 펜을 준비해 주세요. 마지막 자세는 필기입니다.</li>
+        <li>영상과 사진은 저장하지 않습니다. 얼굴·어깨 점의 좌표와 자세 이름만 이 노트북에 저장합니다.</li>
       </ul>
       <label className="field">
         <span>참가자 번호</span>
@@ -190,7 +190,7 @@ export function CollectPage() {
           res = await postLive('/record/start', body)
         }
         if (!res.ok) {
-          setMessage(`기록을 시작하지 못했어요: ${String(res.data.detail ?? res.status)}`)
+          setMessage(`기록을 시작하지 못했습니다: ${String(res.data.detail ?? res.status)}`)
           setP('ready')
           return
         }
@@ -206,11 +206,11 @@ export function CollectPage() {
         const frames = Number(res.data.frames ?? 0)
         if (res.ok && frames > 0) {
           markDone(stepKey(step), frames)
-          setMessage(`${POSE_GUIDE[step.pose].title}: 저장했어요 · 프레임 ${frames}개`)
+          setMessage(`${POSE_GUIDE[step.pose].title}: 저장했습니다 · 프레임 ${frames}개`)
         } else if (res.status === 409) {
-          setMessage('연결이 끊겨 이 구간을 버렸어요. 다시 찍어 주세요.')
+          setMessage('연결이 끊겨 이 구간을 버렸습니다. 다시 찍어 주세요.')
         } else {
-          setMessage('얼굴을 찾지 못해 저장하지 않았어요. 화면 정면에 앉아 다시 찍어 주세요.')
+          setMessage('얼굴을 찾지 못해 저장하지 않았습니다. 화면 정면에 앉아 다시 찍어 주세요.')
         }
         setP('ready')
       }
@@ -229,13 +229,13 @@ export function CollectPage() {
   const retry = async () => {
     if (phaseRef.current === 'recording') await postLive('/record/stop', { discard: true })
     setP('ready')
-    setMessage('방금 구간을 버렸어요. 준비되면 다시 시작해 주세요.')
+    setMessage('방금 구간을 버렸습니다. 준비되면 다시 시작해 주세요.')
   }
 
   const skip = () => {
     if (!step) return
     markDone(stepKey(step), SKIPPED)
-    setMessage(`${POSE_GUIDE[step.pose].title}: 건너뛰었어요`)
+    setMessage(`${POSE_GUIDE[step.pose].title}: 건너뛰었습니다`)
   }
 
   if (!pid)
@@ -251,8 +251,8 @@ export function CollectPage() {
   const shoulders = shouldersVisible(frame)
   let warning: string | null = null
   if (step && status === 'open' && frame?.status === 'ok') {
-    if (step.framing === 'shoulders' && shoulders === false) warning = '어깨가 잘 안 보여요. 화면을 조금 앞으로 기울이거나 뒤로 앉아 주세요.'
-    if (step.framing === 'head_only' && shoulders === true) warning = '어깨가 보여요. 화면을 뒤로 젖히거나 가까이 앉아 머리만 나오게 해 주세요.'
+    if (step.framing === 'shoulders' && shoulders === false) warning = '어깨가 잘 안 보입니다. 화면을 조금 앞으로 기울이거나 뒤로 앉아 주세요.'
+    if (step.framing === 'head_only' && shoulders === true) warning = '어깨가 보입니다. 화면을 뒤로 젖히거나 가까이 앉아 머리만 나오게 해 주세요.'
   }
   const showFraming = step && step.pose === 'baseline' && ackFraming !== step.framing && phase === 'ready'
 
@@ -270,9 +270,9 @@ export function CollectPage() {
         <div className="collect-guide">
           {!step ? (
             <>
-              <h3>수집을 마쳤어요</h3>
+              <h3>수집을 마쳤습니다</h3>
               {message && <p className="collect-msg">{message}</p>}
-              <p>참여해 주셔서 고마워요. 구간별로 저장된 프레임 수예요.</p>
+              <p>참여해 주셔서 감사합니다. 구간별로 저장된 프레임 수입니다.</p>
               <Summary done={done} />
             </>
           ) : showFraming ? (

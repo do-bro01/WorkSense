@@ -73,7 +73,7 @@ def main() -> None:
         page.get_by_role("button", name="기준 자세 다시 잡기").click()
         try:
             page.get_by_text("기록 중").wait_for(timeout=8_000)
-            page.get_by_text("기준 자세를 등록했어요").wait_for(timeout=10_000)
+            page.get_by_text("기준 자세를 등록했습니다").wait_for(timeout=10_000)
         except Exception as exc:
             problems.append(f"기준 자세 등록 표시 ({exc.__class__.__name__})")
 

@@ -414,7 +414,7 @@ class Recommender:
         return shown is not None and shown.intervention_id == intervention_id
 
     def done(self, now: datetime) -> None:
-        """'했어요': 지금 보이는 권고를 내린다. 같은 규칙은 쿨다운이 끝나야 다시 나온다."""
+        """'했습니다': 지금 보이는 권고를 내린다. 같은 규칙은 쿨다운이 끝나야 다시 나온다."""
         self._hide_displayed()
 
     def snooze(self, rule_id: str, until: datetime) -> None:

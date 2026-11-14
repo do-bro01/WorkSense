@@ -46,7 +46,7 @@ def main() -> None:
         segments = 0
         retried = False
         for _ in range(40):
-            if page.get_by_text("수집을 마쳤어요").is_visible():
+            if page.get_by_text("수집을 마쳤습니다").is_visible():
                 break
             if page.get_by_role("button", name="이 구도로 시작").is_visible():
                 page.get_by_role("button", name="이 구도로 시작").click()
@@ -62,7 +62,7 @@ def main() -> None:
                     problems.append("다시 찍기 뒤 같은 자세로 돌아가지 않음")
                 retried = True
                 continue
-            page.get_by_text("저장했어요").wait_for(timeout=10_000)
+            page.get_by_text("저장했습니다").wait_for(timeout=10_000)
             segments += 1
             if args.screenshot and segments == 3:
                 args.screenshot.parent.mkdir(parents=True, exist_ok=True)

@@ -55,6 +55,6 @@ export async function postLive(path: string, body: object = {}): Promise<{ ok: b
     const data = await res.json().catch(() => ({}))
     return { ok: res.ok, status: res.status, data }
   } catch {
-    return { ok: false, status: 0, data: { detail: '자세 분석에 연결할 수 없어요' } }
+    return { ok: false, status: 0, data: { detail: '자세 분석에 연결할 수 없습니다' } }
   }
 }

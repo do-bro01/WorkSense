@@ -29,8 +29,8 @@ function Overlay({ connection, frame, onCalibrate }: { connection: string; frame
   if (connection === 'offline')
     return (
       <div className="live-overlay">
-        <p className="live-overlay-title">자세 분석이 꺼져 있어요</p>
-        <p>`uv run python scripts/run.py`로 켜면 여기에 보여요.</p>
+        <p className="live-overlay-title">자세 분석이 꺼져 있습니다</p>
+        <p>`uv run python scripts/run.py`로 켜면 여기에 보입니다.</p>
       </div>
     )
   if (!frame) return <div className="live-overlay"><p>카메라를 켜는 중…</p></div>
@@ -38,14 +38,14 @@ function Overlay({ connection, frame, onCalibrate }: { connection: string; frame
     return (
       <div className="live-overlay">
         <p className="live-overlay-title">{PAUSE_LABELS[frame.pause_reason ?? ''] ?? '일시정지'}</p>
-        <p>멈춘 동안은 카메라를 닫아 둬요.</p>
+        <p>멈춘 동안은 카메라를 닫아 둡니다.</p>
       </div>
     )
   if (frame.status === 'camera_unavailable')
     return (
       <div className="live-overlay">
-        <p className="live-overlay-title">카메라를 열 수 없어요</p>
-        <p>다른 앱(줌·팀즈)이 쓰고 있는지 확인해 주세요. 1분 뒤 다시 열어요.</p>
+        <p className="live-overlay-title">카메라를 열 수 없습니다</p>
+        <p>다른 앱(줌·팀즈)이 쓰고 있는지 확인해 주세요. 1분 뒤 다시 엽니다.</p>
       </div>
     )
   if (frame.status === 'waiting_calibration')
@@ -55,7 +55,7 @@ function Overlay({ connection, frame, onCalibrate }: { connection: string; frame
         <button className="primary-btn" onClick={onCalibrate}>기준 자세 등록</button>
       </div>
     )
-  if (frame.status === 'no_person') return <div className="live-overlay corner"><p>얼굴을 찾지 못했어요</p></div>
+  if (frame.status === 'no_person') return <div className="live-overlay corner"><p>얼굴을 찾지 못했습니다</p></div>
   return null
 }
 
@@ -76,7 +76,7 @@ function CalibrationOverlay({ ev, onClose }: { ev: CalibrationEvent; onClose: ()
     )
   return (
     <div className="live-overlay cal bottom">
-      <p className="live-overlay-title">{ev.phase === 'done' ? '기준 자세를 등록했어요' : '등록하지 못했어요'}</p>
+      <p className="live-overlay-title">{ev.phase === 'done' ? '기준 자세를 등록했습니다' : '등록하지 못했습니다'}</p>
       {ev.message && <p>{ev.message}</p>}
       <button className="text-btn" onClick={onClose}>닫기</button>
     </div>
@@ -98,7 +98,7 @@ export function PosturePage({ context }: { context: ContextOut | null }) {
     setError(null)
     clearCalibration()
     const res = await postLive('/calibrate')
-    if (!res.ok) setError(res.status === 409 ? '이미 등록 중이에요.' : String(res.data.detail ?? '요청하지 못했어요'))
+    if (!res.ok) setError(res.status === 409 ? '이미 등록 중입니다.' : String(res.data.detail ?? '요청하지 못했습니다'))
   }
 
   return (
@@ -135,10 +135,10 @@ export function PosturePage({ context }: { context: ContextOut | null }) {
       {error && <p className="error">{error}</p>}
       <p className="live-foot">
         {frame?.model
-          ? '구글 MediaPipe가 찾은 얼굴·어깨 점으로 직접 학습한 모델이 자세를 판정해요.'
-          : '구글 MediaPipe가 찾은 얼굴·어깨 점으로 판정해요. 학습한 모델이 없어 지금은 규칙(이마 높이·고개 각도)을 써요.'}{' '}
-        점선은 등록한 바른 자세예요.
-        {video ? ' 영상은 이 화면에만 보이고 저장하지 않아요.' : ' 영상은 꺼져 있어요. 점 좌표만 보여요.'}
+          ? '구글 MediaPipe가 찾은 얼굴·어깨 점으로 직접 학습한 모델이 자세를 판정합니다.'
+          : '구글 MediaPipe가 찾은 얼굴·어깨 점으로 판정합니다. 학습한 모델이 없어 지금은 규칙(이마 높이·고개 각도)을 씁니다.'}{' '}
+        점선은 등록한 바른 자세입니다.
+        {video ? ' 영상은 이 화면에만 보이고 저장하지 않습니다.' : ' 영상은 꺼져 있습니다. 점 좌표만 보입니다.'}
       </p>
     </section>
   )

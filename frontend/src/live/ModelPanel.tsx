@@ -52,7 +52,7 @@ export function ModelPanel({ frame, context }: { frame: LiveFrame | null; contex
           <span className="since">{posture.state !== 'unknown' ? elapsed(posture.since, context.generated_at) : ''}</span>
         </div>
       )}
-      <p className="panel-foot">나쁜 자세가 30초 이어지면 WARNING, 3분이면 BAD가 돼요. 잠깐 숙인 건 세지 않아요.</p>
+      <p className="panel-foot">나쁜 자세가 30초 이어지면 WARNING, 3분이면 BAD가 됩니다. 잠깐 숙인 것은 세지 않습니다.</p>
     </aside>
   )
 }

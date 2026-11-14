@@ -49,24 +49,24 @@ function Why({ reasons, separate, ruleId }: { reasons: string[]; separate: strin
       {reasons.length > 0 && <p>이 권고를 만든 신호: {reasons.join(' · ')}</p>}
       {separate.length > 1 ? (
         <>
-          <p>따로 알렸다면 알림 {separate.length}개를 받았을 거예요.</p>
+          <p>따로 알렸다면 알림 {separate.length}개를 받았을 것입니다.</p>
           <ul>
             {separate.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
-          <p className="why-one">→ 같은 상황을 행동 하나로 묶었어요.</p>
+          <p className="why-one">→ 같은 상황을 행동 하나로 묶었습니다.</p>
         </>
       ) : reasons.length > 1 ? (
         // 신호 하나씩은 알릴 단계가 아니지만 함께 보면 행동이 필요한 경우 (결합 규칙의 핵심)
         <>
           <p>
-            신호를 하나씩 보면 {separate.length === 0 ? '아직 알릴 단계가 아니에요' : `알림 1개뿐이에요 (${separate[0]})`}.
+            신호를 하나씩 보면 {separate.length === 0 ? '아직 알릴 단계가 아닙니다' : `알림 1개뿐입니다 (${separate[0]})`}.
           </p>
-          <p className="why-one">→ 함께 보면 지금 행동이 필요해서 알렸어요.</p>
+          <p className="why-one">→ 함께 보면 지금 행동이 필요해서 알렸습니다.</p>
         </>
       ) : (
-        <p>신호 하나에서 나온 권고예요.</p>
+        <p>신호 하나에서 나온 권고입니다.</p>
       )}
       {ruleId && <p className="why-rule">규칙 {ruleId}</p>}
     </div>
@@ -99,8 +99,8 @@ export function RecommendationBox({ context, onRespond }: { context: ContextOut;
 
   let tone = 'calm'
   let label = '지금 상태'
-  let main = '지금은 괜찮아요'
-  let sub: string | null = '환경과 자세 모두 기준 안에 있어요.'
+  let main = '지금은 괜찮습니다'
+  let sub: string | null = '환경과 자세 모두 기준 안에 있습니다.'
   if (rec) {
     tone = 'alert'
     label = '지금 할 일'
@@ -110,7 +110,7 @@ export function RecommendationBox({ context, onRespond }: { context: ContextOut;
     tone = 'calm'
     label = '휴식 중'
     main = '편하게 쉬세요'
-    sub = '자리를 떠났다가 돌아오면 자동으로 다시 시작해요. 자리에서 쉬었다면 "휴식 끝"을 눌러 주세요.'
+    sub = '자리를 떠났다가 돌아오면 자동으로 다시 시작합니다. 자리에서 쉬었다면 "휴식 끝"을 눌러 주세요.'
   } else if (context.mode.paused) {
     tone = 'notice'
     label = '일시정지'
@@ -119,22 +119,22 @@ export function RecommendationBox({ context, onRespond }: { context: ContextOut;
   } else if (replayEnded) {
     tone = 'idle'
     label = '시연'
-    main = '시연 기록 재생이 끝났어요'
-    sub = '아래 권고 기록과 세션 요약에서 결과를 볼 수 있어요.'
+    main = '시연 기록 재생이 끝났습니다'
+    sub = '아래 권고 기록과 세션 요약에서 결과를 볼 수 있습니다.'
   } else if (context.session.on_break) {
     tone = 'calm'
     label = '휴식 중'
-    main = '잘 쉬고 있어요'
-    sub = '돌아오면 자세와 환경을 다시 판단해요.'
+    main = '잘 쉬고 있습니다'
+    sub = '돌아오면 자세와 환경을 다시 판단합니다.'
   } else if (!context.session.active) {
     tone = 'idle'
     label = '대기'
-    main = '자리에 앉으면 측정을 시작해요'
+    main = '자리에 앉으면 측정을 시작합니다'
     sub = null
   } else if (context.issues.length) {
     tone = 'notice'
     label = '지켜보는 중'
-    main = '아직 행동할 만큼은 아니에요'
+    main = '아직 행동할 만큼은 아닙니다'
     sub = context.issues.map(issueText).join(' · ')
   }
 
@@ -167,7 +167,7 @@ export function RecommendationBox({ context, onRespond }: { context: ContextOut;
             {rec.intervention_id != null && (
               <>
                 <button className="primary-btn" disabled={busy} onClick={() => respond('done')}>
-                  했어요
+                  했습니다
                 </button>
                 <button className="text-btn" disabled={busy} onClick={() => respond('snooze')}>
                   10분 뒤에

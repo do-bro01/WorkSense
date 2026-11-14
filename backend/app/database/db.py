@@ -167,7 +167,7 @@ class Database:
             ("notify_mode", "TEXT NOT NULL DEFAULT 'combined'"),
             ("inappropriate", "INTEGER NOT NULL DEFAULT 0"),
             ("feedback_at", "TEXT"),
-            ("user_response", "TEXT"),  # 대시보드 반응 버튼 (했어요 / 10분 뒤에)
+            ("user_response", "TEXT"),  # 대시보드 반응 버튼 (했습니다 / 10분 뒤에)
             ("user_response_at", "TEXT"),
         ):
             if name not in have:
@@ -452,7 +452,7 @@ class Database:
             return cur.rowcount > 0
 
     def set_intervention_response(self, intervention_id: int, response: str, at: datetime) -> bool:
-        """반응 버튼(했어요 / 10분 뒤에). 그 권고가 없으면 False. 자동 판단(outcome)은 따로 남는다."""
+        """반응 버튼(했습니다 / 10분 뒤에). 그 권고가 없으면 False. 자동 판단(outcome)은 따로 남는다."""
         with self._lock:
             cur = self._conn.execute(
                 "UPDATE interventions SET user_response = ?, user_response_at = ? WHERE id = ?",

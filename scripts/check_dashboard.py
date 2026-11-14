@@ -95,7 +95,7 @@ def main() -> None:
             try:
                 page.get_by_role("link", name="설정").click()
                 page.get_by_role("radio", name="1분").click()
-                page.get_by_text("저장했어요").wait_for(timeout=5_000)
+                page.get_by_text("저장했습니다").wait_for(timeout=5_000)
                 saved = page.evaluate("() => fetch('/api/settings').then(r => r.json())")
                 if saved["posture_warning_after_sec"] != 60:
                     missing.append(f"설정 저장 ({saved})")

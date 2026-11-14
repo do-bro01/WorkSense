@@ -73,7 +73,7 @@ class IgnorePenalty:
     streak: dict[str, int] = field(default_factory=dict)
 
     def record(self, action: str, outcome: str, user_response: str | None = None) -> None:
-        """user_response: '했어요'(done)는 따른 것으로, '10분 뒤에'(snooze)는 세지 않는다."""
+        """user_response: '했습니다'(done)는 따른 것으로, '10분 뒤에'(snooze)는 세지 않는다."""
         if user_response == "snooze":
             return
         if user_response == "done":
