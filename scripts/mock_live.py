@@ -84,6 +84,10 @@ def landmarks(t: float, fixed: tuple[float, float, float, float] | None = None) 
     pose[11] = (0.5 + 0.24, shoulder_y, 0.0, vis)
     pose[12] = (0.5 - 0.24, shoulder_y, 0.0, vis)
     pose[0] = (cx, cy, 0.0, 0.9)
+    pose[7] = (cx + rx * 1.02, cy + ry * 0.05, 0.0, 0.9)  # 귀 (MediaPipe 왼쪽 = 화면 오른쪽)
+    pose[8] = (cx - rx * 1.02, cy + ry * 0.05, 0.0, 0.9)
+    pose[13] = (0.5 + 0.3, shoulder_y + 0.2, 0.0, 0.1)  # 팔꿈치는 화면 밖 (노트북 카메라에서 흔함)
+    pose[14] = (0.5 - 0.3, shoulder_y + 0.2, 0.0, 0.1)
     px = lambda p, v=1.0: Point(p[0] * W, p[1] * H, v)  # noqa: E731
     r = math.radians(pitch)
     return Landmarks(
