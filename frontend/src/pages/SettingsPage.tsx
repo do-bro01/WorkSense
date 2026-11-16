@@ -52,7 +52,7 @@ export function SettingsPage() {
     fetch('/api/settings')
       .then((r) => r.json())
       .then(setS)
-      .catch(() => setNote('서버에 연결할 수 없어요'))
+      .catch(() => setNote('서버에 연결할 수 없습니다'))
   }, [])
 
   const save = async (patch: Partial<Settings>) => {
@@ -65,9 +65,9 @@ export function SettingsPage() {
       const res = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (!res.ok) throw new Error(String(res.status))
       setS(await res.json())
-      setNote('저장했어요')
+      setNote('저장했습니다')
     } catch {
-      setNote('저장하지 못했어요')
+      setNote('저장하지 못했습니다')
     } finally {
       setBusy(false)
     }
@@ -82,7 +82,7 @@ export function SettingsPage() {
         {note && (
           <span className="settings-note" role="status">
             {note}
-            {s.updated_at && note === '저장했어요' ? ` · ${hhmm(s.updated_at)}` : ''}
+            {s.updated_at && note === '저장했습니다' ? ` · ${hhmm(s.updated_at)}` : ''}
           </span>
         )}
       </div>
@@ -90,7 +90,7 @@ export function SettingsPage() {
       <div className="setting">
         <div>
           <p className="setting-name">나쁜 자세 경고까지</p>
-          <p className="setting-help">나쁜 자세가 이만큼 이어지면 WARNING이 돼요. 짧으면 빨리 알고, 길면 알림이 줄어요.</p>
+          <p className="setting-help">나쁜 자세가 이만큼 이어지면 WARNING이 됩니다. 짧으면 빨리 알고, 길면 알림이 줄어듭니다.</p>
         </div>
         <Seg
           name="나쁜 자세 경고까지"
@@ -108,7 +108,7 @@ export function SettingsPage() {
       <div className="setting">
         <div>
           <p className="setting-name">아래 보기 허용 시간</p>
-          <p className="setting-help">필기·읽기처럼 아래를 보는 건 바로 경고하지 않아요. 이만큼 이어지면 고개를 들라고 권해요.</p>
+          <p className="setting-help">필기·읽기처럼 아래를 보는 건 바로 경고하지 않습니다. 이만큼 이어지면 고개를 들라고 권합니다.</p>
         </div>
         <Seg
           name="아래 보기 허용 시간"
@@ -127,7 +127,7 @@ export function SettingsPage() {
         <div>
           <p className="setting-name">카메라</p>
           <p className="setting-help">
-            가끔 켜기는 잠깐 켜서 확인하고 바로 꺼요. 줌·팀즈와 카메라를 같이 써야 할 때 고르세요. 자동은 맥 계속 켜기, 윈도우 가끔 켜기예요.
+            가끔 켜기는 잠깐 켜서 확인하고 바로 끕니다. 줌·팀즈와 카메라를 같이 써야 할 때 고르세요. 자동은 맥 계속 켜기, 윈도우 가끔 켜기입니다.
           </p>
         </div>
         <Seg
@@ -160,7 +160,7 @@ export function SettingsPage() {
           />
         </div>
       )}
-      <p className="live-foot">알림 방식(묶어서 / 따로)은 대시보드의 최근 권고 칸에서 바꿀 수 있어요.</p>
+      <p className="live-foot">알림 방식(묶어서 / 따로)은 대시보드의 최근 권고 칸에서 바꿀 수 있습니다.</p>
     </section>
   )
 }

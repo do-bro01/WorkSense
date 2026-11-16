@@ -253,12 +253,12 @@ class Runner:
             return
         result, self.job = self.job.result(), None
         if result is None:
-            self.hub.publish_event("calibration", {**progress, "message": "얼굴을 찾은 프레임이 너무 적어요. 화면 정면에 앉아 다시 해 주세요."})
+            self.hub.publish_event("calibration", {**progress, "message": "얼굴을 찾은 프레임이 너무 적습니다. 화면 정면에 앉아 다시 해 주세요."})
         else:
             try:
                 new_id = self.api.save_calibration(result, now(), self.cal_seconds, progress["frames"])
             except httpx.HTTPError:
-                self.hub.publish_event("calibration", {**progress, "phase": "failed", "message": "서버에 저장하지 못했어요. 서버가 켜져 있는지 확인해 주세요."})
+                self.hub.publish_event("calibration", {**progress, "phase": "failed", "message": "서버에 저장하지 못했습니다. 서버가 켜져 있는지 확인해 주세요."})
             else:
                 print(f"[{TAG}] 웹에서 기준값 {new_id}번을 등록했습니다.")
                 self.use_baseline(new_id, result)
@@ -292,7 +292,7 @@ class Runner:
 
     def pause(self, reason: str) -> None:
         self.close_camera()
-        self.cancel_calibration("일시정지되어 기준 자세 등록을 멈췄어요. 다시 시작한 뒤 등록해 주세요.")
+        self.cancel_calibration("일시정지되어 기준 자세 등록을 멈췄습니다. 다시 시작한 뒤 등록해 주세요.")
         if reason != self.paused_for:
             print(f"[{TAG}] 일시정지({reason}): 카메라를 닫았습니다.")
             self.paused_for = reason
@@ -308,7 +308,7 @@ class Runner:
 
     def on_break(self) -> None:
         """휴식 중: 카메라를 잠깐 열어 사람이 있는지만 보고 닫는다. 돌아온 것이 확인되면 휴식을 끝낸다."""
-        self.cancel_calibration("휴식 중이라 기준 자세 등록을 멈췄어요.")
+        self.cancel_calibration("휴식 중이라 기준 자세 등록을 멈췄습니다.")
         if self.paused_for != "break":
             print(f"[{TAG}] 휴식: {BREAK_CHECK_SEC:.0f}초마다 자리에 돌아왔는지만 확인합니다.")
             self.paused_for = "break"
@@ -385,7 +385,7 @@ class Runner:
 
     def camera_failed(self, exc: CameraUnavailable) -> None:
         self.close_camera()
-        self.cancel_calibration("카메라를 열 수 없어 기준 자세 등록을 멈췄어요.")
+        self.cancel_calibration("카메라를 열 수 없어 기준 자세 등록을 멈췄습니다.")
         print(f"[{TAG}] {exc}")
         print(f"[{TAG}] {RETRY_SEC:.0f}초 뒤 다시 엽니다.")
         self.hub.publish(frame_payload(now(), "camera_unavailable", None, None, None))

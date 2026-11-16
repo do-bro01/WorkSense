@@ -1,6 +1,6 @@
 """권고 반응 버튼과 "왜?" 설명 (설계 2026-11-13 6.7, 6.8).
 
-- 했어요(done): 화면에서 내린다. 자동 '따름' 판정은 그대로 하고, 무시 배율에서는 따른 것으로 센다
+- 했습니다(done): 화면에서 내린다. 자동 '따름' 판정은 그대로 하고, 무시 배율에서는 따른 것으로 센다
 - 10분 뒤에(snooze): 화면에서 내리고, 10분 뒤 조건이 아직 맞으면 쿨다운과 상관없이 다시 낸다
 - 묶은 권고에는 따로 알렸다면 냈을 문구 목록(separate_messages)을 붙인다
 """
@@ -15,8 +15,8 @@ from backend.tests.test_context_rules import CFG, situation
 from backend.tests.test_db_migration import make_old_db
 from backend.tests.test_evaluation import make_alert
 
-FIX_POSTURE = "고개가 화면 쪽으로 숙여져 있어요. 자세를 바로 해 주세요."
-VENTILATE = "공기가 탁해졌어요. 창문을 열어 환기해 주세요."
+FIX_POSTURE = "고개가 화면 쪽으로 숙여져 있습니다. 자세를 바로 해 주세요."
+VENTILATE = "공기가 탁해졌습니다. 창문을 열어 환기해 주세요."
 
 
 def ventilate(minutes, **kw):
@@ -37,7 +37,7 @@ def test_single_issue_has_no_separate_messages():
     assert rec.rule_id == "ventilate" and rec.separate_messages == []
 
 
-# ---------- 했어요 ----------
+# ---------- 했습니다 ----------
 
 
 def test_done_hides_current_until_cooldown():
@@ -88,7 +88,7 @@ def test_snoozed_and_done_in_penalty():
     for _ in range(3):
         p.record("ventilate", "ignored")
     assert p.multiplier("ventilate") > 1.0
-    p.record("ventilate", "ignored", "done")  # 했어요라고 한 사람에게는 간격을 늘리지 않는다
+    p.record("ventilate", "ignored", "done")  # 했습니다라고 한 사람에게는 간격을 늘리지 않는다
     assert p.multiplier("ventilate") == 1.0
 
 

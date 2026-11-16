@@ -47,7 +47,7 @@ rules:
   # 나쁜 자세 약 15분 (BAD는 나쁜 자세 3분 뒤에 되므로 BAD 12분) + 연속 착석 100분
   - id: break_instead_of_posture
     action: take_break
-    message: 자세를 고치기보다 잠깐 쉬는 게 좋겠어요. 일어나서 5분 몸을 풀어 주세요.
+    message: 자세를 고치기보다 잠깐 쉬는 것이 좋겠습니다. 일어나서 5분 몸을 풀어 주세요.
     cooldown_min: 30
     require:
       - {type: posture, min_severity: bad, min_since_min: 12}
@@ -55,14 +55,14 @@ rules:
 
   - id: ventilate
     action: ventilate
-    message: 공기가 탁해졌어요. 창문을 열어 환기해 주세요.
+    message: 공기가 탁해졌습니다. 창문을 열어 환기해 주세요.
     cooldown_min: 30
     require:
       - {type: co2, min_severity: warning}
 
   - id: long_sitting
     action: take_break
-    message: 오래 앉아 있었어요. 잠시 일어나 5분 쉬세요.
+    message: 오래 앉아 있었습니다. 잠시 일어나 5분 쉬세요.
     cooldown_min: 30
     require:
       - {type: sitting, min_severity: warning}
@@ -70,7 +70,7 @@ rules:
   # 학습한 자세 모델이 나쁜 자세 종류를 알려 주면 종류에 맞는 문구를 쓴다 (설계 2026-11-13 6.3)
   - id: fix_posture_neck
     action: fix_posture
-    message: 목이 화면 쪽으로 나와 있어요. 턱을 당기고 어깨를 펴 주세요.
+    message: 목이 화면 쪽으로 나와 있습니다. 턱을 당기고 어깨를 펴 주세요.
     cooldown_min: 15
     min_work_min: 20
     require:
@@ -78,7 +78,7 @@ rules:
 
   - id: fix_posture_slouch
     action: fix_posture
-    message: 상체가 앞으로 숙여져 있어요. 의자 깊이 앉아 등을 펴 주세요.
+    message: 상체가 앞으로 숙여져 있습니다. 의자 깊이 앉아 등을 펴 주세요.
     cooldown_min: 15
     min_work_min: 20
     require:
@@ -87,7 +87,7 @@ rules:
   # 종류를 모를 때 (모델 없음, 규칙 판정)
   - id: fix_posture
     action: fix_posture
-    message: 고개가 화면 쪽으로 숙여져 있어요. 자세를 바로 해 주세요.
+    message: 고개가 화면 쪽으로 숙여져 있습니다. 자세를 바로 해 주세요.
     cooldown_min: 15
     min_work_min: 20           # 작업 시작 직후의 일시적인 자세 악화는 알리지 않는다
     require:
@@ -96,42 +96,42 @@ rules:
   # 아래 보기(필기·읽기)는 나쁜 자세가 아니지만, 20분 넘게 이어지면 목에 부담이 된다
   - id: look_up
     action: look_up
-    message: 고개를 오래 숙이고 있었어요. 자료를 눈높이로 올리고 목을 한 번 풀어 주세요.
+    message: 고개를 오래 숙이고 있었습니다. 자료를 눈높이로 올리고 목을 한 번 풀어 주세요.
     cooldown_min: 30
     require:
       - {type: looking_down, min_severity: caution}
 
   - id: too_dark
     action: turn_on_light
-    message: 책상이 어두워요. 조명을 켜 주세요.
+    message: 책상이 어둡습니다. 조명을 켜 주세요.
     cooldown_min: 60
     require:
       - {type: light, state: dark}
 
   - id: too_hot
     action: cool_down
-    message: 실내가 더워요. 환기하거나 온도를 조금 낮춰 주세요.
+    message: 실내가 덥습니다. 환기하거나 온도를 조금 낮춰 주세요.
     cooldown_min: 60
     require:
       - {type: temperature, state: high}
 
   - id: too_cold
     action: warm_up
-    message: 실내가 쌀쌀해요. 온도를 조금 높여 주세요.
+    message: 실내가 쌀쌀합니다. 온도를 조금 높여 주세요.
     cooldown_min: 60
     require:
       - {type: temperature, state: low}
 
   - id: too_humid
     action: lower_humidity
-    message: 습도가 높아요. 환기하거나 제습해 주세요.
+    message: 습도가 높습니다. 환기하거나 제습해 주세요.
     cooldown_min: 60
     require:
       - {type: humidity, state: high}
 
   - id: too_dry
     action: raise_humidity
-    message: 공기가 건조해요. 물을 한 잔 마시고, 가능하면 가습해 주세요.
+    message: 공기가 건조합니다. 물을 한 잔 마시고, 가능하면 가습해 주세요.
     cooldown_min: 60
     require:
       - {type: humidity, state: low}

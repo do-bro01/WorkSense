@@ -108,7 +108,7 @@ export function PostureCard({ context }: { context: ContextOut }) {
         </div>
         <div
           className="head-meter"
-          title="머리 높이: 회색 선이 바른 자세, 점선을 넘어 내려가면 나쁜 자세로 봐요"
+          title="머리 높이: 회색 선이 바른 자세, 점선을 넘어 내려가면 나쁜 자세로 봅니다"
           style={{ '--tone': TONE_VAR[tone] } as React.CSSProperties}
         >
           <span className="base" />
