@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from posture.dataset import SegmentWriter, frame_record, read_dataset, valid_participant
+from posture.dataset import SegmentWriter, frame_record, participant_progress, read_dataset, valid_participant
 from posture.features import compute_features
 from posture.tests.test_features import upright
 from posture.tests.test_landmarks_raw import FACE_MESH, POSE_POINTS
@@ -74,3 +74,60 @@ def test_read_dataset_skips_unknown_files(tmp_path):
     (tmp_path / "P1" / "shoulders").mkdir(parents=True)
     (tmp_path / "P1" / "shoulders" / "notes.txt").write_text("x")
     assert read_dataset(tmp_path) == []
+
+
+# ---------- 다시 찍기 (2026-11-16) ----------
+
+
+def test_rerecord_replaces_previous_file(tmp_path):
+    old = SegmentWriter(tmp_path, "P1", "shoulders", "good", STARTED)
+    old.add(record(0))
+    old.finish()
+    new = SegmentWriter(tmp_path, "P1", "shoulders", "good", STARTED.replace(minute=30))
+    new.add(record(0))
+    new.add(record(1))
+    path = new.finish()
+    files = list((tmp_path / "P1" / "shoulders").glob("good-*.jsonl.gz"))
+    assert files == [path]
+    [seg] = read_dataset(tmp_path)
+    assert len(seg.frames) == 2
+
+
+def test_rerecord_keeps_other_poses_and_participants(tmp_path):
+    for pid, framing, pose in [("P1", "shoulders", "slouch"), ("P1", "head_only", "good"), ("P2", "shoulders", "good")]:
+        w = SegmentWriter(tmp_path, pid, framing, pose, STARTED)
+        w.add(record())
+        w.finish()
+    w = SegmentWriter(tmp_path, "P1", "shoulders", "good", STARTED.replace(minute=30))
+    w.add(record())
+    w.finish()
+    assert len(read_dataset(tmp_path)) == 4
+
+
+def test_failed_rerecord_keeps_previous_file(tmp_path):
+    old = SegmentWriter(tmp_path, "P1", "shoulders", "good", STARTED)
+    old.add(record())
+    kept = old.finish()
+    assert SegmentWriter(tmp_path, "P1", "shoulders", "good", STARTED.replace(minute=30)).finish() is None
+    gone = SegmentWriter(tmp_path, "P1", "shoulders", "good", STARTED.replace(minute=31))
+    gone.add(record())
+    gone.discard()
+    assert list((tmp_path / "P1" / "shoulders").glob("good-*.jsonl.gz")) == [kept]
+
+
+def test_participant_progress_counts_frames(tmp_path):
+    for framing, pose, n in [("shoulders", "baseline", 3), ("shoulders", "good", 2), ("head_only", "slouch", 1)]:
+        w = SegmentWriter(tmp_path, "P1", framing, pose, STARTED)
+        for i in range(n):
+            w.add(record(i))
+        w.finish()
+    other = SegmentWriter(tmp_path, "P2", "shoulders", "good", STARTED)
+    other.add(record())
+    other.finish()
+    assert participant_progress(tmp_path, "P1") == {"shoulders/baseline": 3, "shoulders/good": 2, "head_only/slouch": 1}
+    assert participant_progress(tmp_path, "P5") == {}
+
+
+def test_participant_progress_rejects_bad_participant(tmp_path):
+    with pytest.raises(ValueError):
+        participant_progress(tmp_path, "../x")

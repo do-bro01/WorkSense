@@ -180,6 +180,25 @@ def test_status(live):
     assert body["recording"] is None
 
 
+def test_record_progress_lists_saved_segments(live):
+    hub, url, _ = live
+    lm, f = lm_and_features()
+    for pose in ("baseline", "good"):
+        httpx.post(f"{url}/record/start", json={"participant": "P4", "framing": "shoulders", "pose": pose})
+        hub.record_add(NOW, lm, f)
+        httpx.post(f"{url}/record/stop", json={})
+    r = httpx.get(f"{url}/record/progress", params={"participant": "P4"})
+    assert r.status_code == 200
+    assert r.json() == {"segments": {"shoulders/baseline": 1, "shoulders/good": 1}}
+    assert httpx.get(f"{url}/record/progress", params={"participant": "P9"}).json() == {"segments": {}}
+
+
+@pytest.mark.parametrize("pid", ["../x", "", "p1"])
+def test_record_progress_rejects_bad_participant(live, pid):
+    _, url, _ = live
+    assert httpx.get(f"{url}/record/progress", params={"participant": pid}).status_code == 400
+
+
 def test_unknown_path_404(live):
     _, url, _ = live
     assert httpx.get(f"{url}/nope").status_code == 404

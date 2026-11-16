@@ -7,7 +7,8 @@ SSE로 점 좌표·특징값·모델 확률·(영상 켬일 때) JPEG를 받아 
     GET  /status             카메라·기준값·모델·시청자·수집 상태
     POST /calibrate          웹에서 바른 자세 기준값 등록 요청 (분석 루프가 진행한다)
     POST /record/start       데이터 수집 구간 시작 {participant, framing, pose}
-    POST /record/stop        구간 끝 {discard?} → {frames, file}
+    POST /record/stop        구간 끝 {discard?} → {frames, file}. 같은 자세의 예전 파일은 새 파일로 바뀐다 (다시 찍기)
+    GET  /record/progress?participant=P1   저장된 구간 {segments: {"<구도>/<자세>": 프레임 수}}
 
 분석 루프는 LiveHub에 결과를 넣기만 하고, HTTP 처리는 별도 스레드가 한다.
 """
@@ -22,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from posture.dataset import DATASET_DIR, SegmentWriter, frame_record
+from posture.dataset import DATASET_DIR, SegmentWriter, frame_record, participant_progress
 from posture.features import AbsoluteFeatures, Landmarks
 
 PING_SEC = 15.0  # 새 메시지가 없을 때 연결 유지용 주석을 보내는 간격
@@ -277,6 +278,12 @@ def _handler(hub: LiveHub):
                 self._stream(video)
             elif url.path == "/status":
                 self._json(200, hub.status())
+            elif url.path == "/record/progress":
+                participant = parse_qs(url.query).get("participant", [""])[0]
+                try:
+                    self._json(200, {"segments": participant_progress(hub.dataset_root, participant)})
+                except ValueError as exc:
+                    self._json(400, {"detail": str(exc)})
             else:
                 self._json(404, {"detail": "없는 경로"})
 
