@@ -66,7 +66,7 @@ def test_look_up_not_during_break_or_absence():
 
 def test_reason_text_by_kind():
     sit = posture("neck_forward")
-    assert reasons_for(match(sit), sit) == ["목 빼기 3분 지속"]
+    assert reasons_for(match(sit), sit) == ["거북목 3분 지속"]
     sit = situation(looking_down_minutes=24)
     assert reasons_for(match(sit), sit) == ["아래 보기 24분 지속"]
 

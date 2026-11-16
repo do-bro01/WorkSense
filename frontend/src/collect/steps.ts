@@ -61,7 +61,7 @@ export const POSE_GUIDE: Record<SegmentPose, { title: string; body: string }> = 
     body: '등은 편 채로 화면 쪽으로 몸을 조금 가까이 가져가세요. 작은 글씨를 읽을 때처럼 하면 됩니다. 중간에 화면 각도 안내가 나옵니다.',
   },
   neck_forward: {
-    title: '목 빼기 (거북목)',
+    title: '거북목 (나쁜 자세)',
     body: '어깨는 그대로 두고 턱을 화면 쪽으로 내밀어 주세요. 평소 집중할 때 나오는 모습이면 됩니다. 중간에 화면 각도 안내가 나옵니다.',
   },
   looking_down: {

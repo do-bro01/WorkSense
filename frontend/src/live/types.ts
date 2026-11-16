@@ -7,8 +7,8 @@ export const POSTURE_CLASSES: PostureClass[] = ['good', 'closer', 'neck_forward'
 
 export const CLASS_LABELS: Record<PostureClass, string> = {
   good: '바른 자세',
-  closer: '다가가기',
-  neck_forward: '목 빼기',
+  closer: '화면에 다가가기 (바른 자세로)',
+  neck_forward: '거북목 (나쁜 자세)',
   looking_down: '아래 보기',
 }
 

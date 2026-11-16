@@ -54,7 +54,7 @@ PATIENCE = 8
 MIN_SHOULDER_FRAMES = 20  # 어깨 프레임이 이보다 적으면 얼굴+어깨 모델을 만들지 않고 얼굴 모델을 쓴다
 METHOD_LABELS = {"rule": "규칙 (이마 높이·고개 각도)", "lr": "로지스틱 회귀 (특징값 3~6개)", "mlp": "신경망 (점 좌표)"}
 FRAMING_LABELS = {"shoulders": "어깨 보임", "head_only": "머리만"}
-CLASS_LABELS = {"good": "바른 자세", "closer": "다가가기", "neck_forward": "목 빼기", "looking_down": "아래 보기"}
+CLASS_LABELS = {"good": "바른 자세", "closer": "화면에 다가가기 (바른 자세로)", "neck_forward": "거북목 (나쁜 자세)", "looking_down": "아래 보기"}
 
 
 # ---------- 데이터 ----------
@@ -335,7 +335,7 @@ def write_report(res: dict, path: Path) -> None:
         f"- 만든 날: {res.get('date', datetime.now(timezone.utc).date().isoformat())} (`python -m posture.train`이 만든 문서)",
         f"- 참가자 {res['participants']}명, 프레임 {res['frames']:,}개 (기준 자세 구간 제외)",
         "- 분할: 참가자 한 명씩 빼고 나머지로 학습해 그 사람으로 시험 (처음 보는 사람에 대한 성능)",
-        "- 나쁜 자세 = 목 빼기 (목·상체가 화면 쪽으로 나온 것 전체. 정면 카메라로는 상체 숙이기와 구별되지 않아 합쳤다). 아래 보기(필기)는 바로 경고할 자세가 아니다",
+        "- 나쁜 자세 = 거북목 (목·상체가 화면 쪽으로 나온 것 전체. 정면 카메라로는 상체 숙이기와 구별되지 않아 합쳤다). 아래 보기(필기)는 바로 경고할 자세가 아니다",
         "",
     ]
     if res.get("skipped"):

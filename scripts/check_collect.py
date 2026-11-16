@@ -115,7 +115,7 @@ def main() -> None:
             problems.append(f"다시 찍은 뒤 바른 자세 파일 {before} → {after} (새 파일 하나여야 함)")
 
         # 목록에서 골랐다가 취소하면 원래 화면으로
-        page.locator(".step-pick", has_text="목 빼기").click()
+        page.locator(".step-pick", has_text="거북목").click()
         page.get_by_role("button", name="취소").click()
         page.get_by_text("수집을 마쳤습니다").wait_for(timeout=5_000)
 
