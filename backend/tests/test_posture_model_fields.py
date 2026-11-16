@@ -75,3 +75,18 @@ def test_sample_without_model_fields_still_ok(tmp_path):
     db.insert_posture(s, datetime(2026, 10, 28, 5, 3, tzinfo=timezone.utc))
     [back] = db.postures_since(datetime(2026, 10, 28, tzinfo=timezone.utc))
     assert back.posture_class is None and back.class_probs is None and back.model is None
+
+
+def test_legacy_slouch_rows_read_as_neck_forward(tmp_path):
+    """v1.3 DB에 남은 slouch 기록 때문에 서버가 시작하지 못했다 (2026-11-16). 읽을 때 neck_forward로 합친다."""
+    db = Database(tmp_path / "t.db")
+    at = datetime(2026, 11, 15, 5, 3, tzinfo=timezone.utc)
+    db.insert_posture(PostureSampleIn(**sample()), at)
+    old_probs = '{"good": 0.04, "closer": 0.02, "neck_forward": 0.07, "slouch": 0.85, "looking_down": 0.02}'
+    db._conn.execute("UPDATE posture_readings SET posture_class = 'slouch', class_probs = ?", (old_probs,))
+    db._conn.commit()
+    [back] = db.postures_since(datetime(2026, 11, 15, tzinfo=timezone.utc))
+    assert back.posture_class.value == "neck_forward"
+    assert {k.value: v for k, v in back.class_probs.items()} == pytest.approx(
+        {"good": 0.04, "closer": 0.02, "neck_forward": 0.92, "looking_down": 0.02}
+    )

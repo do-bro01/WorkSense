@@ -144,6 +144,16 @@ def _dt(text: str) -> datetime:
     return datetime.fromisoformat(text)
 
 
+def _merge_legacy_slouch(posture_class: str | None, class_probs: dict | None) -> tuple[str | None, dict | None]:
+    """형식 v1.3 기록의 slouch(상체 숙이기)를 neck_forward로 합쳐 읽는다 (v1.4에서 자세 4가지로 줄임)."""
+    if posture_class == "slouch":
+        posture_class = "neck_forward"
+    if class_probs and "slouch" in class_probs:
+        class_probs = dict(class_probs)
+        class_probs["neck_forward"] = class_probs.get("neck_forward", 0.0) + class_probs.pop("slouch")
+    return posture_class, class_probs
+
+
 class Database:
     def __init__(self, path: Path | str):
         if str(path) != ":memory:":
@@ -289,6 +299,9 @@ class Database:
         )
 
     def _posture_row(self, row: sqlite3.Row) -> PostureSampleIn | None:
+        posture_class, class_probs = _merge_legacy_slouch(
+            row["posture_class"], json.loads(row["class_probs"]) if row["class_probs"] else None
+        )
         features = None
         if row["face_scale_ratio"] is not None:
             if row["head_top_ratio"] is None:
@@ -303,8 +316,8 @@ class Database:
             label=row["label"],
             pause_reason=row["pause_reason"],
             calibration_id=row["calibration_id"],
-            posture_class=row["posture_class"],
-            class_probs=json.loads(row["class_probs"]) if row["class_probs"] else None,
+            posture_class=posture_class,
+            class_probs=class_probs,
             model=row["model"],
         )
 
