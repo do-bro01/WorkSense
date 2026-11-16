@@ -45,8 +45,8 @@ def test_record_landmarks_roundtrip(synth_root):
 
 
 def test_build_frames_excludes_baseline_and_labels(frames):
-    # 4명 × 구도 2 × 자세 5 × 40프레임, baseline 구간은 빠진다
-    assert len(frames.y) == 4 * 2 * 5 * 40
+    # 4명 × 구도 2 × 자세 4 × 40프레임, baseline 구간은 빠진다
+    assert len(frames.y) == 4 * 2 * 4 * 40
     assert set(frames.y.tolist()) == set(range(len(CLASSES)))
     assert frames.x_face.shape == (len(frames.y), FACE_INPUT_LEN)
     assert frames.x_shoulder.shape == (len(frames.y), SHOULDER_INPUT_LEN)
@@ -67,10 +67,10 @@ def test_loso_runs_on_synth(frames):
     assert len(res["folds"]) == 4
     assert res["by_method"]["mlp"]["accuracy"] > 0.8
     assert set(res["by_method"]) == {"rule", "lr", "mlp"}
-    assert res["by_method"]["rule"]["accuracy"] is None  # 규칙은 5분류를 하지 않는다
+    assert res["by_method"]["rule"]["accuracy"] is None  # 규칙은 4분류를 하지 않는다
     assert 0 <= res["by_method"]["rule"]["looking_down_false_alarm"] <= 1
     assert set(res["by_framing"]) == {"shoulders", "head_only"}
-    assert np.asarray(res["confusion"]).shape == (5, 5)
+    assert np.asarray(res["confusion"]).shape == (4, 4)
 
 
 def test_two_participants_uses_fixed_epochs(tmp_path):

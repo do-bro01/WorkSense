@@ -44,7 +44,7 @@ def sample(bad: bool) -> dict:
         }
     # 학습한 자세 모델의 결과처럼 (데이터형식 v1.3). 나쁜 자세 구간은 목 빼기
     cls = "neck_forward" if prob >= 0.5 else "good"
-    probs = {"good": 0.02, "closer": 0.02, "neck_forward": 0.02, "slouch": 0.02, "looking_down": 0.02}
+    probs = {"good": 0.02, "closer": 0.03, "neck_forward": 0.03, "looking_down": 0.02}
     probs[cls] = 0.92
     return {
         "features": features,

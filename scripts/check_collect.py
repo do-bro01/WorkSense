@@ -3,7 +3,7 @@
     uv run python scripts/run.py --mock --no-browser     # 다른 터미널에서 (가짜 라이브 뷰 포함)
     uv run python scripts/check_collect.py
 
-?fast=1로 열어 구간을 2초로 줄인다. 참가자 P99로 어깨 구도 6구간(기준 자세 + 자세 5가지)을 끝까지 진행하고 확인한다.
+?fast=1로 열어 구간을 2초로 줄인다. 참가자 P99로 어깨 구도 5구간(기준 자세 + 자세 4가지)을 끝까지 진행하고 확인한다.
 - 기록 중 "다시 찍기"가 방금 구간을 버리고 같은 자세로 돌아가는지
 - 끝난 뒤 목록에서 찍은 구간을 눌러 다시 찍으면 그 자세 파일이 새 파일로 바뀌는지 (파일 수는 그대로)
 - 다시 들어가면 저장된 파일 기준으로 진행 상황이 보이는지 (GET /record/progress)
@@ -98,8 +98,8 @@ def main() -> None:
             problems.append("끝까지 가지 못함")
 
         rows = page.locator(".collect-summary tbody tr").count()
-        if rows != 6:
-            problems.append(f"요약 표 {rows}줄 (6줄이어야 함)")
+        if rows != 5:
+            problems.append(f"요약 표 {rows}줄 (5줄이어야 함)")
 
         # 끝난 뒤 목록에서 "바른 자세"를 눌러 다시 찍기
         folder = mock_root / PARTICIPANT / "shoulders"
@@ -138,8 +138,8 @@ def main() -> None:
         browser.close()
 
     files = list((mock_root / PARTICIPANT).rglob("*.jsonl.gz"))
-    if len(files) != 6:
-        problems.append(f"저장된 파일 {len(files)}개 (6개여야 함)")
+    if len(files) != 5:
+        problems.append(f"저장된 파일 {len(files)}개 (5개여야 함)")
     for pid in (PARTICIPANT, CHECK_PARTICIPANT):
         shutil.rmtree(mock_root / pid, ignore_errors=True)
     if problems:

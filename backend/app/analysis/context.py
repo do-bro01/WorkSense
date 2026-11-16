@@ -89,7 +89,7 @@ class Situation:
     illuminance_lux: float | None
     light_state: str | None
     break_count: int = 0  # 세션의 휴식 횟수 (휴식 권고를 따랐는지 판단에 쓴다)
-    posture_kind: str | None = None  # 이어지는 나쁜 자세의 종류 (neck_forward / slouch). 모델이 없으면 None
+    posture_kind: str | None = None  # 이어지는 나쁜 자세의 종류 (neck_forward). 모델이 없으면 None
     looking_down_minutes: float = 0.0  # 아래 보기가 이어진 분 (모델이 있을 때)
     looking_down_caution_min: float = 20.0  # posture.yaml looking_down.caution_after_min
 
@@ -247,7 +247,7 @@ def single_issue_matches(issues: list[Issue], sit: Situation, rules: tuple[Rule,
     return out
 
 
-POSTURE_KIND_NAMES = {"neck_forward": "목 빼기", "slouch": "상체 숙이기"}
+POSTURE_KIND_NAMES = {"neck_forward": "목 빼기"}
 
 
 def _duration(minutes: float) -> str:

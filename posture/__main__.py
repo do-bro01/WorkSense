@@ -188,7 +188,7 @@ class Runner:
     # --- 분석 결과 처리 ---
 
     def classify(self, a: Analysis) -> tuple[str, dict[str, float]] | None:
-        """학습한 모델의 (모델 이름, 자세 5가지 확률). 모델·기준값·얼굴이 없으면 None."""
+        """학습한 모델의 (모델 이름, 자세 4가지 확률). 모델·기준값·얼굴이 없으면 None."""
         if self.classifier is None or self.analyzer is None or a.features is None or a.landmarks is None:
             return None
         try:

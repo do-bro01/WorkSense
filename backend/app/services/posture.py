@@ -41,7 +41,7 @@ class PostureMonitor:
         return None if self.is_stale(now) else self.tracker.kind
 
     def bad_kind(self, now: datetime) -> str | None:
-        """이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)."""
+        """이어지는 나쁜 자세의 종류 (지금은 목 빼기 하나)."""
         return None if self.is_stale(now) else self.tracker.bad_kind
 
     def looking_down_minutes(self, now: datetime) -> float:

@@ -32,7 +32,7 @@ class LookingDownRule:
     recover_sec: float = 30  # 다른 자세가 이만큼 이어져야 아래 보기 시간이 초기화된다 (잠깐 고개 드는 것은 무시)
 
 
-BAD_KINDS = ("neck_forward", "slouch")
+BAD_KINDS = ("neck_forward",)  # 나쁜 자세 종류. 2026-11-16 slouch를 neck_forward로 합침
 LOOKING_DOWN = "looking_down"
 
 
@@ -77,7 +77,7 @@ class PostureTracker:
 
     @property
     def bad_kind(self) -> str | None:
-        """이어지고 있는 나쁜 자세에서 가장 많이 나온 종류 (목 빼기 / 상체 숙이기). 모델이 없으면 None."""
+        """이어지고 있는 나쁜 자세에서 가장 많이 나온 종류 (지금은 목 빼기 하나). 모델이 없으면 None."""
         if self._bad_since is None or not self._bad_kinds:
             return None
         return self._bad_kinds.most_common(1)[0][0]

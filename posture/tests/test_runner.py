@@ -133,7 +133,7 @@ def test_server_down_keeps_live_view(tmp_path, monkeypatch):
 
 class FakeClassifier:
     def classify(self, lm, current, base):
-        return "face_shoulder", {"good": 0.05, "closer": 0.05, "neck_forward": 0.8, "slouch": 0.05, "looking_down": 0.05}
+        return "face_shoulder", {"good": 0.05, "closer": 0.1, "neck_forward": 0.8, "looking_down": 0.05}
 
 
 def test_model_probs_reach_live_view_and_samples(setup, monkeypatch):
@@ -248,7 +248,7 @@ def test_no_samples_sent_while_recording(setup):
     runner, api, hub, cam, app, frames = setup
     calibrate(runner, hub, app)
     before = app.state.db.count("posture_readings")
-    hub.record_start("P5", "shoulders", "slouch", NOW_REC)
+    hub.record_start("P5", "shoulders", "neck_forward", NOW_REC)
     for _ in range(3):
         runner.step()
     assert app.state.db.count("posture_readings") == before

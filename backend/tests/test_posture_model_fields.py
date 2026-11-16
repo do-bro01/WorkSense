@@ -43,12 +43,20 @@ def test_class_probs_unknown_key_rejected():
 
 def test_class_probs_out_of_range_rejected():
     with pytest.raises(ValidationError):
-        PostureSampleIn(**sample(class_probs={"good": 1.5, "closer": -0.5, "neck_forward": 0, "slouch": 0, "looking_down": 0}))
+        PostureSampleIn(**sample(class_probs={"good": 1.5, "closer": -0.5, "neck_forward": 0, "looking_down": 0}))
 
 
 def test_unknown_posture_class_rejected():
     with pytest.raises(ValidationError):
         PostureSampleIn(**sample(posture_class="head_down"))
+
+
+def test_slouch_no_longer_a_class():
+    """v1.4 (2026-11-16): 상체 숙이기는 목 빼기로 합쳤다."""
+    with pytest.raises(ValidationError):
+        PostureSampleIn(**sample(posture_class="slouch"))
+    with pytest.raises(ValidationError):
+        PostureSampleIn(**sample(class_probs={"good": 0.5, "slouch": 0.5}))
 
 
 def test_posture_model_fields_roundtrip_db(tmp_path):

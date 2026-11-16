@@ -5,8 +5,7 @@ from backend.app.analysis.intervention import Baseline, PendingIntervention, jud
 from backend.app.schemas import IssueType
 from backend.tests.test_context_rules import CFG, ago, situation
 
-NECK_MSG = "목이 화면 쪽으로 나와 있습니다. 턱을 당기고 어깨를 펴 주세요."
-SLOUCH_MSG = "상체가 앞으로 숙여져 있습니다. 의자 깊이 앉아 등을 펴 주세요."
+NECK_MSG = "목이 화면 쪽으로 나와 있습니다. 턱을 당기고 등을 펴 주세요."
 LOOK_UP_MSG = "고개를 오래 숙이고 있었습니다. 자료를 눈높이로 올리고 목을 한 번 풀어 주세요."
 
 
@@ -21,8 +20,8 @@ def match(sit):
 
 
 def test_posture_issue_state_is_kind():
-    [issue] = build_issues(posture("slouch"), CFG.issues)
-    assert issue.type is IssueType.posture and issue.state == "slouch"
+    [issue] = build_issues(posture("neck_forward"), CFG.issues)
+    assert issue.type is IssueType.posture and issue.state == "neck_forward"
 
 
 def test_neck_kind_gets_neck_message():
@@ -30,9 +29,9 @@ def test_neck_kind_gets_neck_message():
     assert m.rule.id == "fix_posture_neck" and m.rule.message == NECK_MSG and m.rule.action == "fix_posture"
 
 
-def test_slouch_kind_gets_slouch_message():
-    m = match(posture("slouch"))
-    assert m.rule.id == "fix_posture_slouch" and m.rule.message == SLOUCH_MSG
+def test_no_slouch_rule():
+    """2026-11-16: 정면 카메라로는 상체 숙이기와 목 빼기가 구별되지 않아 목 빼기 하나로 합쳤다."""
+    assert all(r.id != "fix_posture_slouch" for r in CFG.rules)
 
 
 def test_unknown_kind_falls_back_to_fix_posture():
@@ -68,15 +67,13 @@ def test_look_up_not_during_break_or_absence():
 def test_reason_text_by_kind():
     sit = posture("neck_forward")
     assert reasons_for(match(sit), sit) == ["목 빼기 3분 지속"]
-    sit = posture("slouch")
-    assert reasons_for(match(sit), sit) == ["상체 숙이기 3분 지속"]
     sit = situation(looking_down_minutes=24)
     assert reasons_for(match(sit), sit) == ["아래 보기 24분 지속"]
 
 
 def test_recommender_issues_kind_message():
-    rec = Recommender(CFG).step(posture("slouch")).current
-    assert rec.message == SLOUCH_MSG
+    rec = Recommender(CFG).step(posture("neck_forward")).current
+    assert rec.message == NECK_MSG
 
 
 def test_look_up_followed_when_reset():

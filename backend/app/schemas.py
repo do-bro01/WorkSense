@@ -53,12 +53,12 @@ class SampleLabel(str, Enum):
 
 
 class PostureClass(str, Enum):
-    """자세 모델이 구별하는 자세 5가지 (설계 2026-11-13). 나쁜 자세는 neck_forward, slouch다."""
+    """자세 모델이 구별하는 자세 4가지. 나쁜 자세는 neck_forward다.
+    v1.4 (2026-11-16): slouch(상체 숙이기)는 정면 카메라로 목 빼기와 구별되지 않아 neck_forward로 합쳤다."""
 
     good = "good"
     closer = "closer"
     neck_forward = "neck_forward"
-    slouch = "slouch"
     looking_down = "looking_down"
 
 
@@ -115,7 +115,7 @@ class PostureSampleIn(_Strict):
     calibration_id: int | None = Field(default=None, ge=1, description="특징값 계산에 쓴 기준값 번호")
     # 학습한 자세 모델의 결과 (데이터형식 v1.3). 모델이 없으면 보내지 않는다
     posture_class: PostureClass | None = Field(default=None, description="확률이 가장 높은 자세")
-    class_probs: dict[PostureClass, float] | None = Field(default=None, description="자세 5가지 확률. 합은 1")
+    class_probs: dict[PostureClass, float] | None = Field(default=None, description="자세 4가지 확률. 합은 1")
     model: PostureModel | None = Field(default=None, description="판정에 쓴 모델 (얼굴 / 얼굴+어깨)")
 
     @model_validator(mode="after")
@@ -234,7 +234,7 @@ class PostureView(_Strict):
     features: PostureFeatures | None = None
     # 학습한 자세 모델이 있을 때 (데이터형식 v1.3)
     kind: PostureClass | None = Field(default=None, description="마지막 샘플의 자세 종류")
-    bad_kind: PostureClass | None = Field(default=None, description="이어지는 나쁜 자세의 종류 (목 빼기 / 상체 숙이기)")
+    bad_kind: PostureClass | None = Field(default=None, description="이어지는 나쁜 자세의 종류 (지금은 목 빼기 하나)")
     looking_down_minutes: float = Field(default=0, description="아래 보기가 이어진 분")
     class_probs: dict[PostureClass, float] | None = None
     model: PostureModel | None = None
