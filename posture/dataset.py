@@ -83,6 +83,7 @@ class SegmentWriter:
         if pose not in SEGMENT_POSES:
             raise ValueError(f"자세는 {SEGMENT_POSES} 중 하나여야 합니다: {pose!r}")
         self.path = Path(root) / participant / framing / f"{pose}-{started.strftime('%Y%m%dT%H%M%S')}{_SUFFIX}"
+        self.pose = pose
         self._records: list[dict] = []
         self._done = False
 
@@ -106,6 +107,10 @@ class SegmentWriter:
             for r in self._records:
                 f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")
         os.replace(tmp, self.path)
+        # 다시 찍기: 같은 참가자·구도·자세의 예전 파일은 새 파일로 바꾼다. 새 기록이 실패하면 여기까지 오지 않아 예전 파일이 남는다
+        for old in self.path.parent.glob(f"{self.pose}-*{_SUFFIX}"):
+            if old != self.path and _pose_of(old) == self.pose:
+                old.unlink(missing_ok=True)
         return self.path
 
     def discard(self) -> None:
@@ -122,13 +127,31 @@ class Segment:
     frames: list[dict]
 
 
+def _pose_of(path: Path) -> str:
+    return path.name[: -len(_SUFFIX)].rsplit("-", 1)[0]
+
+
+def participant_progress(root: Path, participant: str) -> dict[str, int]:
+    """그 참가자가 저장한 구간 {"<구도>/<자세>": 프레임 수}. 수집 화면이 이것으로 진행 상황을 보여 준다."""
+    if not valid_participant(participant):
+        raise ValueError(f"참가자 번호는 P1~P999 형식이어야 합니다: {participant!r}")
+    out = {}
+    for path in sorted((Path(root) / participant).glob(f"*/*{_SUFFIX}")):
+        framing, pose = path.parent.name, _pose_of(path)
+        if framing not in FRAMINGS or pose not in SEGMENT_POSES:
+            continue
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            out[f"{framing}/{pose}"] = sum(1 for line in f if line.strip())
+    return out
+
+
 def read_dataset(root: Path) -> list[Segment]:
     """root 아래의 구간 파일을 모두 읽는다. 형식에 맞지 않는 파일은 건너뛴다."""
     out = []
     root = Path(root)
     for path in sorted(root.glob(f"*/*/*{_SUFFIX}")):
         participant, framing = path.parent.parent.name, path.parent.name
-        pose = path.name[: -len(_SUFFIX)].rsplit("-", 1)[0]
+        pose = _pose_of(path)
         if not valid_participant(participant) or framing not in FRAMINGS or pose not in SEGMENT_POSES:
             continue
         with gzip.open(path, "rt", encoding="utf-8") as f:

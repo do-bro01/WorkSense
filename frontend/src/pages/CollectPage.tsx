@@ -1,46 +1,65 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { postLive, useLiveStream } from '../useLiveStream'
+import { getLive, postLive, useLiveStream } from '../useLiveStream'
 import { LiveCanvas } from '../live/LiveCanvas'
 import type { LiveFrame } from '../live/types'
 import { beep, unlockAudio } from '../collect/beep'
 import {
-  ALL_STEPS,
   COUNTDOWN_SEC,
   FAST_COUNTDOWN_SEC,
   FAST_SEGMENT_SEC,
   FRAMING_GUIDE,
-  FRAMINGS_IN_ORDER,
+  MODE_FRAMING,
   PARTICIPANT_RE,
   POSE_GUIDE,
   SEGMENT_SEC,
   angleTip,
+  heightGuide,
   nextStep,
   stepKey,
+  stepsFor,
   type Framing,
+  type Mode,
   type Step,
 } from '../collect/steps'
 
 type Phase = 'ready' | 'countdown' | 'recording' | 'saving'
 const SKIPPED = -1
 
-function storageKey(pid: string) {
-  return `ws.collect.${pid}`
+// 진행 상황은 저장된 파일이 기준이다 (GET /record/progress). 브라우저에는 "건너뜀"만 남긴다.
+// v2: 2026-11-16 구도를 하나로 줄이면서 예전 기록(ws.collect.<번호>)은 쓰지 않는다.
+function skipKey(pid: string) {
+  return `ws.collect.v2.${pid}.skipped`
 }
 
-function loadDone(pid: string): Record<string, number> {
+function loadSkipped(pid: string): string[] {
   try {
-    return JSON.parse(localStorage.getItem(storageKey(pid)) ?? '{}')
+    const v = JSON.parse(localStorage.getItem(skipKey(pid)) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
   } catch {
-    return {}
+    return []
   }
 }
 
-function saveDone(pid: string, done: Record<string, number>) {
+function saveSkipped(pid: string, done: Record<string, number>) {
   try {
-    localStorage.setItem(storageKey(pid), JSON.stringify(done))
+    const keys = Object.entries(done)
+      .filter(([, n]) => n === SKIPPED)
+      .map(([k]) => k)
+    localStorage.setItem(skipKey(pid), JSON.stringify(keys))
   } catch {
     // 저장할 수 없어도 이번 진행은 화면에 남는다
   }
+}
+
+/** 저장된 구간(서버)과 건너뛴 구간(브라우저)을 합친다. 저장된 파일이 있으면 그쪽이 이긴다. */
+async function loadProgress(pid: string): Promise<{ done: Record<string, number>; error: string | null }> {
+  const done: Record<string, number> = {}
+  for (const k of loadSkipped(pid)) done[k] = SKIPPED
+  const res = await getLive(`/record/progress?participant=${encodeURIComponent(pid)}`)
+  if (!res.ok) return { done, error: `저장된 진행 상황을 불러오지 못했습니다: ${String(res.data.detail ?? res.status)}` }
+  const segments = (res.data.segments ?? {}) as Record<string, number>
+  for (const [k, n] of Object.entries(segments)) if (typeof n === 'number' && n > 0) done[k] = n
+  return { done, error: null }
 }
 
 function isFast(): boolean {
@@ -54,18 +73,20 @@ function shouldersVisible(frame: LiveFrame | null): boolean | null {
 }
 
 /** 시작 화면: 참가자 번호와 동의 */
-function Intro({ onStart }: { onStart: (pid: string) => void }) {
+function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; busy: boolean }) {
   const [pid, setPid] = useState('')
   const [agree, setAgree] = useState(false)
+  const [check, setCheck] = useState(false)
   const valid = PARTICIPANT_RE.test(pid)
   return (
     <section className="card collect-intro rise">
       <h2>데이터 수집</h2>
-      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모읍니다. 한 사람에 20분쯤 걸립니다.</p>
+      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모읍니다. 한 사람에 10분쯤 걸립니다.</p>
       <ul className="collect-points">
-        <li>화면 안내를 따라 자세 6가지를 두 가지 구도로 취합니다. 자세마다 "시작"을 누르면 3초 뒤 기록합니다.</li>
+        <li>어깨가 보이는 구도에서 화면 안내를 따라 자세 6가지를 취합니다. 자세마다 "시작"을 누르면 3초 뒤 기록합니다.</li>
         <li>기록 시작과 끝은 소리로 알려 드립니다. 소리를 켜 주세요.</li>
         <li>노트와 펜을 준비해 주세요. 마지막 자세는 필기입니다.</li>
+        <li>잘못 찍은 구간은 왼쪽 목록에서 눌러 다시 찍을 수 있습니다.</li>
         <li>영상과 사진은 저장하지 않습니다. 얼굴·어깨 점의 좌표와 자세 이름만 이 노트북에 저장합니다.</li>
       </ul>
       <label className="field">
@@ -77,29 +98,31 @@ function Intro({ onStart }: { onStart: (pid: string) => void }) {
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>영상은 저장하지 않고 점 좌표만 저장하는 것에 동의합니다</span>
       </label>
-      <button className="primary-btn" disabled={!valid || !agree} onClick={() => onStart(pid)}>
-        수집 시작
+      <label className="check">
+        <input type="checkbox" checked={check} onChange={(e) => setCheck(e.target.checked)} />
+        <span>확인용: 머리만 나오는 구도로 찍기 (학습에 쓰지 않습니다)</span>
+      </label>
+      <button className="primary-btn" disabled={!valid || !agree || busy} onClick={() => onStart(pid, check ? 'check' : 'train')}>
+        {busy ? '불러오는 중…' : '수집 시작'}
       </button>
     </section>
   )
 }
 
-function Summary({ done }: { done: Record<string, number> }) {
+function Summary({ done, steps }: { done: Record<string, number>; steps: Step[] }) {
   return (
     <table className="collect-summary">
       <thead>
         <tr>
-          <th>구도</th>
           <th>자세</th>
           <th>프레임</th>
         </tr>
       </thead>
       <tbody>
-        {ALL_STEPS.map((s) => {
+        {steps.map((s) => {
           const n = done[stepKey(s)]
           return (
             <tr key={stepKey(s)}>
-              <td>{s.framing === 'shoulders' ? '어깨 보이게' : '머리만'}</td>
               <td>{POSE_GUIDE[s.pose].title}</td>
               <td>{n == null ? '-' : n === SKIPPED ? '건너뜀' : `${n}개`}</td>
             </tr>
@@ -110,33 +133,52 @@ function Summary({ done }: { done: Record<string, number> }) {
   )
 }
 
-function StepList({ done, current }: { done: Record<string, number>; current: Step | null }) {
+/** 진행 목록. 찍었거나 건너뛴 구간은 눌러서 다시 찍을 수 있다 (2026-11-16). */
+function StepList({
+  done,
+  steps,
+  current,
+  onPick,
+}: {
+  done: Record<string, number>
+  steps: Step[]
+  current: Step | null
+  onPick: ((s: Step) => void) | null
+}) {
   return (
-    <ol className="collect-steps" aria-label="진행 순서">
-      {FRAMINGS_IN_ORDER.map((framing) => (
-        <li key={framing}>
-          <span className="collect-framing">{FRAMING_GUIDE[framing].title}</span>
-          <ol>
-            {ALL_STEPS.filter((s) => s.framing === framing).map((s) => {
-              const key = stepKey(s)
-              const state = key in done ? 'done' : current && stepKey(current) === key ? 'current' : 'todo'
-              return (
-                <li key={key} className={state} aria-current={state === 'current' ? 'step' : undefined}>
-                  {state === 'done' ? '✓ ' : state === 'current' ? '▶ ' : '· '}
-                  {POSE_GUIDE[s.pose].title}
-                </li>
-              )
-            })}
-          </ol>
-        </li>
-      ))}
-    </ol>
+    <div className="collect-steps" aria-label="진행 순서">
+      <span className="collect-framing">{FRAMING_GUIDE[steps[0].framing].title}</span>
+      <ol>
+        {steps.map((s) => {
+          const key = stepKey(s)
+          const isCurrent = current !== null && stepKey(current) === key
+          const state = isCurrent ? 'current' : key in done ? (done[key] === SKIPPED ? 'skipped' : 'done') : 'todo'
+          const mark = state === 'current' ? '▶ ' : state === 'done' ? '✓ ' : state === 'skipped' ? '– ' : '· '
+          const label = `${mark}${POSE_GUIDE[s.pose].title}`
+          return (
+            <li key={key} className={state} aria-current={isCurrent ? 'step' : undefined}>
+              {onPick && (state === 'done' || state === 'skipped') ? (
+                <button className="step-pick" onClick={() => onPick(s)} title="눌러서 다시 찍기">
+                  {label}
+                  <span className="step-redo">다시 찍기</span>
+                </button>
+              ) : (
+                label
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 
 export function CollectPage() {
   const [pid, setPid] = useState<string | null>(null)
+  const [mode, setMode] = useState<Mode>('train')
+  const [loading, setLoading] = useState(false)
   const [done, setDone] = useState<Record<string, number>>({})
+  const [picked, setPicked] = useState<Step | null>(null)
   const [ackFraming, setAckFraming] = useState<Framing | null>(null)
   const [phase, setPhase] = useState<Phase>('ready')
   const [left, setLeft] = useState(0)
@@ -145,7 +187,9 @@ export function CollectPage() {
   const fast = isFast()
   const t0 = useRef(0)
   const phaseRef = useRef<Phase>('ready')
-  const step = nextStep(done)
+  const steps = stepsFor(mode)
+  const step = picked ?? nextStep(done, steps)
+  const redo = picked !== null && stepKey(picked) in done
 
   const setP = (p: Phase) => {
     phaseRef.current = p
@@ -156,9 +200,10 @@ export function CollectPage() {
     (key: string, n: number) => {
       setDone((prev) => {
         const next = { ...prev, [key]: n }
-        if (pid) saveDone(pid, next)
+        if (pid) saveSkipped(pid, next)
         return next
       })
+      setPicked(null)
     },
     [pid],
   )
@@ -238,12 +283,23 @@ export function CollectPage() {
     setMessage(`${POSE_GUIDE[step.pose].title}: 건너뛰었습니다`)
   }
 
+  const pick = (s: Step) => {
+    setPicked(s)
+    setMessage(null)
+  }
+
   if (!pid)
     return (
       <Intro
-        onStart={(p) => {
+        busy={loading}
+        onStart={async (p, m) => {
+          setLoading(true)
+          const { done: loaded, error } = await loadProgress(p)
+          setLoading(false)
+          setDone(loaded)
+          setMode(m)
           setPid(p)
-          setDone(loadDone(p))
+          setMessage(error)
         }}
       />
     )
@@ -254,16 +310,19 @@ export function CollectPage() {
     if (step.framing === 'shoulders' && shoulders === false) warning = '어깨가 잘 안 보입니다. 화면을 조금 앞으로 기울이거나 뒤로 앉아 주세요.'
     if (step.framing === 'head_only' && shoulders === true) warning = '어깨가 보입니다. 화면을 뒤로 젖히거나 가까이 앉아 머리만 나오게 해 주세요.'
   }
-  const showFraming = step && step.pose === 'baseline' && ackFraming !== step.framing && phase === 'ready'
+  const showFraming = step && !redo && step.pose === 'baseline' && ackFraming !== step.framing && phase === 'ready'
 
   return (
     <section className="card collect rise">
       <div className="card-head">
-        <h2>데이터 수집 · 참가자 {pid}</h2>
+        <h2>
+          데이터 수집 · 참가자 {pid}
+          {mode === 'check' && ' · 확인용'}
+        </h2>
         {status !== 'open' && <span className="chip bad">자세 분석 연결 안 됨</span>}
       </div>
       <div className="collect-body">
-        <StepList done={done} current={step} />
+        <StepList done={done} steps={steps} current={step} onPick={phase === 'ready' ? pick : null} />
         <div className="live-stage">
           <LiveCanvas hello={hello} frame={frame} showVideo={false} />
         </div>
@@ -273,13 +332,15 @@ export function CollectPage() {
               <h3>수집을 마쳤습니다</h3>
               {message && <p className="collect-msg">{message}</p>}
               <p>참여해 주셔서 감사합니다. 구간별로 저장된 프레임 수입니다.</p>
-              <Summary done={done} />
+              <Summary done={done} steps={steps} />
+              <p className="collect-note">잘못 찍은 구간이 있으면 왼쪽 목록에서 눌러 다시 찍을 수 있습니다.</p>
             </>
           ) : showFraming ? (
             <>
               <p className="panel-kicker">다음 구도</p>
               <h3>{FRAMING_GUIDE[step.framing].title}</h3>
               <p>{FRAMING_GUIDE[step.framing].body}</p>
+              {MODE_FRAMING.train === step.framing && <p className="collect-height">{heightGuide(pid)}</p>}
               {warning && <p className="collect-warn">{warning}</p>}
               {message && <p className="collect-msg">{message}</p>}
               <button className="primary-btn" onClick={() => setAckFraming(step.framing)}>
@@ -288,9 +349,14 @@ export function CollectPage() {
             </>
           ) : (
             <>
-              <p className="panel-kicker">지금 할 자세</p>
+              <p className="panel-kicker">{redo ? '다시 찍기' : '지금 할 자세'}</p>
               <h3>{POSE_GUIDE[step.pose].title}</h3>
               <p>{POSE_GUIDE[step.pose].body}</p>
+              {redo && phase === 'ready' && (
+                <p className="collect-note">
+                  이미 찍은 구간입니다. 새로 저장되면 이전 기록을 바꾸고, 저장되지 않으면 이전 기록이 남습니다.
+                </p>
+              )}
               {warning && <p className="collect-warn">{warning}</p>}
               {phase === 'countdown' && <p className="collect-count">준비 {Math.ceil(left)}</p>}
               {phase === 'recording' && (
@@ -316,9 +382,15 @@ export function CollectPage() {
                     <button className="primary-btn" onClick={start} disabled={status !== 'open'}>
                       시작
                     </button>
-                    <button className="text-btn" onClick={skip}>
-                      건너뛰기
-                    </button>
+                    {picked ? (
+                      <button className="text-btn" onClick={() => setPicked(null)}>
+                        취소
+                      </button>
+                    ) : (
+                      <button className="text-btn" onClick={skip}>
+                        건너뛰기
+                      </button>
+                    )}
                   </>
                 )}
                 {(phase === 'countdown' || phase === 'recording') && (

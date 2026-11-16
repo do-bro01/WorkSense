@@ -58,3 +58,14 @@ export async function postLive(path: string, body: object = {}): Promise<{ ok: b
     return { ok: false, status: 0, data: { detail: '자세 분석에 연결할 수 없습니다' } }
   }
 }
+
+/** 자세 분석 로컬 서버에서 JSON을 읽는다. 연결하지 못하면 ok=false, status=0. */
+export async function getLive(path: string): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  try {
+    const res = await fetch(`${LIVE_BASE}${path}`, { cache: 'no-store' })
+    const data = await res.json().catch(() => ({}))
+    return { ok: res.ok, status: res.status, data }
+  } catch {
+    return { ok: false, status: 0, data: { detail: '자세 분석에 연결할 수 없습니다' } }
+  }
+}

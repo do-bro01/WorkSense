@@ -1,10 +1,14 @@
 // 데이터 수집 순서와 안내 문구 (설계 2026-11-13 7장 데이터 수집)
-// 구도마다 기준 자세 30초 → 자세 5가지 60초 (2026-11-13: 90초에서 줄임, 한 사람 약 18분). 자세 이름은 posture/dataset.py의 SEGMENT_POSES와 같다.
+// 기준 자세 30초 → 자세 5가지 60초 (한 사람 약 10분). 자세 이름은 posture/dataset.py의 SEGMENT_POSES와 같다.
+// 2026-11-16: 어깨가 보이는 구도 하나만 찍는다. 얼굴 모델은 같은 데이터에서 얼굴 점만 골라 학습한다.
+// 머리만 나오는 구도는 학습에 쓰지 않고 "확인용"으로만 따로 찍는다 (실제 머리만 구도에서 얼굴 모델이 맞는지 시험).
 
 export type Framing = 'shoulders' | 'head_only'
 export type SegmentPose = 'baseline' | 'good' | 'closer' | 'neck_forward' | 'slouch' | 'looking_down'
+/** train: 학습용 (어깨 보이게), check: 확인용 (머리만) */
+export type Mode = 'train' | 'check'
 
-export const FRAMINGS_IN_ORDER: Framing[] = ['shoulders', 'head_only']
+export const MODE_FRAMING: Record<Mode, Framing> = { train: 'shoulders', check: 'head_only' }
 export const POSES_IN_ORDER: SegmentPose[] = ['baseline', 'good', 'closer', 'neck_forward', 'slouch', 'looking_down']
 
 export const SEGMENT_SEC: Record<SegmentPose, number> = {
@@ -22,14 +26,26 @@ export const FAST_COUNTDOWN_SEC = 1
 
 export const FRAMING_GUIDE: Record<Framing, { title: string; body: string }> = {
   shoulders: {
-    title: '구도 A · 어깨가 보이게',
+    title: '어깨가 보이게',
     body: '노트북 화면을 평소 각도로 두고, 아래 화면에 어깨선까지 잡히는지 확인해 주세요.',
   },
   head_only: {
-    title: '구도 B · 머리만 나오게',
+    title: '확인용 · 머리만 나오게',
     body:
-      '이번에는 앉는 높이를 바꿔 주세요. 의자 높이를 바꾸거나 노트북 아래에 책을 받쳐 주세요. 그다음 화면을 뒤로 조금 젖히거나 가까이 앉아서 머리만 나오게 해 주세요. 어깨선이 잡히지 않으면 됩니다.',
+      '이 기록은 학습에 쓰지 않고, 모델이 머리만 나오는 구도에서도 맞는지 확인하는 데만 씁니다. 화면을 뒤로 조금 젖히거나 가까이 앉아서 머리만 나오게 해 주세요. 어깨선이 잡히지 않으면 됩니다.',
   },
+}
+
+/** 짝수 번호는 노트북을 높여서 찍는다. 사람마다 키·의자·책상 높이가 다른 상황을 데이터에 담는다 (2026-11-16, 구도 B 대신). */
+export function raisedSeat(pid: string): boolean {
+  const n = Number(pid.slice(1))
+  return Number.isInteger(n) && n % 2 === 0
+}
+
+export function heightGuide(pid: string): string {
+  return raisedSeat(pid)
+    ? '짝수 번호는 노트북 아래에 책을 두세 권 받쳐 화면을 높인 뒤 찍습니다. 찍는 동안 높이는 그대로 둡니다.'
+    : '홀수 번호는 평소 쓰는 높이 그대로 찍습니다.'
 }
 
 export const POSE_GUIDE: Record<SegmentPose, { title: string; body: string }> = {
@@ -82,11 +98,19 @@ export function stepKey(s: Step): string {
   return `${s.framing}/${s.pose}`
 }
 
-export const ALL_STEPS: Step[] = FRAMINGS_IN_ORDER.flatMap((framing) => POSES_IN_ORDER.map((pose) => ({ framing, pose })))
+// 모드마다 한 번만 만든다. 화면이 같은 Step 객체를 계속 받아야 기록 타이머가 매 렌더마다 다시 걸리지 않는다
+const STEPS: Record<Mode, Step[]> = {
+  train: POSES_IN_ORDER.map((pose) => ({ framing: MODE_FRAMING.train, pose })),
+  check: POSES_IN_ORDER.map((pose) => ({ framing: MODE_FRAMING.check, pose })),
+}
+
+export function stepsFor(mode: Mode): Step[] {
+  return STEPS[mode]
+}
 
 /** 아직 끝내지 않은 첫 구간. 다 끝냈으면 null. */
-export function nextStep(done: Record<string, number>): Step | null {
-  return ALL_STEPS.find((s) => !(stepKey(s) in done)) ?? null
+export function nextStep(done: Record<string, number>, steps: Step[]): Step | null {
+  return steps.find((s) => !(stepKey(s) in done)) ?? null
 }
 
 export const PARTICIPANT_RE = /^P[0-9]{1,3}$/
