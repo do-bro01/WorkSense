@@ -48,11 +48,13 @@
 
 ## 서버를 다른 기기에서 접속 가능하게 켜기
 
-`scripts/run.py`는 노트북 안(127.0.0.1)에서만 접속되게 서버를 켠다. ESP32를 연결할 때는 서버만 따로 이렇게 켠다.
+`scripts/run.py`는 기본으로 노트북 안(127.0.0.1)에서만 접속되게 서버를 켠다. ESP32를 연결할 때는 `--lan`을 붙인다. 서버, 대시보드, 웹캠 자세 분석이 함께 켜지고, `secrets.h`에 넣을 서버 주소를 터미널에 알려 준다.
 
 ```bash
-uv run uvicorn backend.app.main:create_app --factory --host 0.0.0.0 --port 8000
+uv run python scripts/run.py --lan
 ```
+
+휴대폰 핫스팟처럼 믿을 수 있는 네트워크에서만 쓴다. 같은 네트워크의 누구나 서버에 접속할 수 있게 된다.
 
 ## 확인한 것
 
