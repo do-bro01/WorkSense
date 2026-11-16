@@ -33,7 +33,7 @@ uv run python -m posture --mode continuous               # 계속 켜기 (맥 �
 
 ## 라이브 뷰, 데이터 수집, 자세 모델 (2026-11-13)
 
-- **라이브 뷰** (`live.py`): `--live-port`(기본 8001, 0이면 끔). 대시보드가 SSE로 점 좌표·특징값·모델 확률을 받는다. "영상 보기"를 켠 연결에만 JPEG를 보낸다. 시청자가 있으면 계속 켜기로 초당 최대 8회 분석하고, 서버 전송 간격은 원래 모드대로 지킨다.
+- **라이브 뷰** (`live.py`): `--live-port`(기본 8001, 0이면 끔). 대시보드가 SSE로 점 좌표·특징값·모델 확률을 받는다. "영상 보기"를 켠 연결에만 JPEG를 보낸다. 시청자가 있으면 계속 켜기로 초당 최대 8회 분석하고, 서버 전송 간격은 원래 모드대로 지킨다. 화면에는 얼굴 점·윤곽과 함께, 어깨가 보이면 목 점(두 어깨의 가운데, MediaPipe에는 목 점이 없다)·목선(목 → 턱)·쇄골선·목 옆선(귀 → 어깨)을 그리고, 팔꿈치·손목·골반은 보일 때만 그린다 (`frontend/src/live/LiveCanvas.tsx`, 2026-11-16).
 - **데이터 수집** (`dataset.py`): 대시보드 "데이터 수집"이 `/record/start`·`/record/stop`을 부르면 그 사이 프레임의 점 좌표를 `data/dataset/`에 쓴다. 같은 자세를 다시 찍으면 예전 파일을 바꾸고, `/record/progress`로 저장된 구간을 알려 준다. 진행 방법은 [자세모델_데이터수집.md](../docs/specs/자세모델_데이터수집.md).
 - **학습** (`train.py`): `uv run --group posture --group train python -m posture.train` → 평가 보고서 `docs/specs/자세모델_평가.md`, 모델 `posture/model/`.
 - **실행** (`classifier.py`): `posture/model/`에 모델이 있고 입력 버전이 맞으면 읽어 쓴다. 없으면 시작할 때 "규칙으로 판정합니다"를 출력하고 지금처럼 특징값만 보낸다.
