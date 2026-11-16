@@ -13,9 +13,8 @@
   "posture_class": "neck_forward",
   "class_probs": {
     "good": 0.04,
-    "closer": 0.02,
+    "closer": 0.07,
     "neck_forward": 0.87,
-    "slouch": 0.05,
     "looking_down": 0.02
   },
   "model": "face_shoulder",

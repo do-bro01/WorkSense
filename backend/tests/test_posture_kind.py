@@ -9,13 +9,13 @@ from backend.app.main import create_app
 from backend.tests.conftest import FakeClock
 from backend.tests.test_posture_state import BAD_F, GOOD_F, RULE, T0, s
 
-PROBS = {"good": 0.0, "closer": 0.0, "neck_forward": 0.0, "slouch": 0.0, "looking_down": 0.0}
+PROBS = {"good": 0.0, "closer": 0.0, "neck_forward": 0.0, "looking_down": 0.0}
 RULE_LD = PostureRule(**{**RULE.__dict__, "looking_down": LookingDownRule(caution_after_min=20, recover_sec=30)})
 
 
 def m(sec: float, cls: str, bad: bool | None = None):
     """모델 결과가 붙은 ok 샘플. bad를 안 주면 클래스로 label을 정한다."""
-    bad = cls in ("neck_forward", "slouch") if bad is None else bad
+    bad = cls == "neck_forward" if bad is None else bad
     return s(
         sec,
         "bad" if bad else "good",
@@ -38,7 +38,8 @@ def test_default_looking_down_rule():
 
 
 def test_bad_kind_majority():
-    t = run([m(0, "neck_forward"), m(10, "neck_forward"), m(20, "slouch"), m(30, "neck_forward")])
+    # 규칙상 나쁜 자세지만 모델은 다가가기로 본 샘플은 종류 집계에 넣지 않는다
+    t = run([m(0, "neck_forward"), m(10, "neck_forward"), m(20, "closer", bad=True), m(30, "neck_forward")])
     assert t.bad_kind == "neck_forward"
     assert t.state == "warning"
 
@@ -50,7 +51,7 @@ def test_bad_kind_none_without_model():
 
 
 def test_bad_kind_cleared_after_recovery():
-    t = run([m(0, "slouch"), m(40, "slouch"), m(45, "good"), m(60, "good")])
+    t = run([m(0, "neck_forward"), m(40, "neck_forward"), m(45, "good"), m(60, "good")])
     assert t.state == "good"
     assert t.bad_kind is None
 
@@ -128,9 +129,9 @@ def test_looking_down_survives_restart(tmp_path):
 def test_bad_kind_in_context(tmp_path):
     clock = FakeClock(T0)
     client = TestClient(create_app(db_path=tmp_path / "t.db", clock=clock))
-    post_samples(client, clock, [(sec, "slouch") for sec in range(0, 41, 10)])
+    post_samples(client, clock, [(sec, "neck_forward") for sec in range(0, 41, 10)])
     p = client.get("/api/context/current").json()["posture"]
-    assert p["state"] == "warning" and p["bad_kind"] == "slouch"
+    assert p["state"] == "warning" and p["bad_kind"] == "neck_forward"
 
 
 def test_context_without_model_has_empty_kind(tmp_path):

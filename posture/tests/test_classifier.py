@@ -97,7 +97,7 @@ def test_load_onnx_shape_mismatch_returns_none(tmp_path, capsys):
     from posture.train import export_onnx, train_mlp
 
     rng = np.random.default_rng(0)
-    old = train_mlp(rng.normal(size=(50, FACE_INPUT_LEN + 3)).astype(np.float32), np.arange(50) % 5, epochs=1)
+    old = train_mlp(rng.normal(size=(50, FACE_INPUT_LEN + 3)).astype(np.float32), np.arange(50) % len(CLASSES), epochs=1)
     export_onnx(old, tmp_path / "posture_face.onnx", FACE_INPUT_LEN + 3)
     write_meta(tmp_path, inputs={"face": FACE_INPUT_LEN})
     assert PostureClassifier.load(tmp_path) is None

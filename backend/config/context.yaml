@@ -21,7 +21,7 @@ control:
 
 # require: 모든 조건이 맞아야 한다. 조건 항목
 #   type: posture / co2 / temperature / humidity / light / sitting / looking_down
-#   (posture의 state는 학습한 모델이 정한 나쁜 자세 종류 neck_forward / slouch, 모델이 없으면 비어 있다)
+#   (posture의 state는 학습한 모델이 정한 나쁜 자세 종류 neck_forward, 모델이 없으면 비어 있다)
 #   min_severity: caution < warning < bad
 #   state: 그 지표의 상태 이름 (예: light의 dark)
 #   trend: worsening / improving
@@ -68,21 +68,14 @@ rules:
       - {type: sitting, min_severity: warning}
 
   # 학습한 자세 모델이 나쁜 자세 종류를 알려 주면 종류에 맞는 문구를 쓴다 (설계 2026-11-13 6.3)
+  # 2026-11-16: 상체 숙이기는 정면 카메라로 목 빼기와 구별되지 않아 목 빼기 하나로 합쳤다. 문구도 등까지 함께 말한다
   - id: fix_posture_neck
     action: fix_posture
-    message: 목이 화면 쪽으로 나와 있습니다. 턱을 당기고 어깨를 펴 주세요.
+    message: 목이 화면 쪽으로 나와 있습니다. 턱을 당기고 등을 펴 주세요.
     cooldown_min: 15
     min_work_min: 20
     require:
       - {type: posture, min_severity: warning, state: neck_forward}
-
-  - id: fix_posture_slouch
-    action: fix_posture
-    message: 상체가 앞으로 숙여져 있습니다. 의자 깊이 앉아 등을 펴 주세요.
-    cooldown_min: 15
-    min_work_min: 20
-    require:
-      - {type: posture, min_severity: warning, state: slouch}
 
   # 종류를 모를 때 (모델 없음, 규칙 판정)
   - id: fix_posture

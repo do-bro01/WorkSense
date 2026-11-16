@@ -80,9 +80,9 @@ function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; 
   return (
     <section className="card collect-intro rise">
       <h2>데이터 수집</h2>
-      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모읍니다. 한 사람에 10분쯤 걸립니다.</p>
+      <p className="collect-lead">자세 모델을 학습시키기 위한 데이터를 모읍니다. 한 사람에 8분쯤 걸립니다.</p>
       <ul className="collect-points">
-        <li>어깨가 보이는 구도에서 화면 안내를 따라 자세 6가지를 취합니다. 자세마다 "시작"을 누르면 3초 뒤 기록합니다.</li>
+        <li>어깨가 보이는 구도에서 화면 안내를 따라 기준 자세와 자세 4가지를 취합니다. 자세마다 "시작"을 누르면 3초 뒤 기록합니다.</li>
         <li>기록 시작과 끝은 소리로 알려 드립니다. 소리를 켜 주세요.</li>
         <li>노트와 펜을 준비해 주세요. 마지막 자세는 필기입니다.</li>
         <li>잘못 찍은 구간은 왼쪽 목록에서 눌러 다시 찍을 수 있습니다.</li>
@@ -104,7 +104,7 @@ function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; 
       <details className="collect-extra">
         <summary>진행자용: 확인용 촬영</summary>
         <p>
-          머리만 나오는 구도로 6구간을 찍습니다. 학습에는 쓰지 않고, 얼굴 모델이 머리만 나오는 화면에서도 맞는지 시험하는 데만 씁니다. 참가자
+          머리만 나오는 구도로 5구간을 찍습니다. 학습에는 쓰지 않고, 얼굴 모델이 머리만 나오는 화면에서도 맞는지 시험하는 데만 씁니다. 참가자
           촬영에서는 쓰지 않습니다.
         </p>
         <button className="text-btn" disabled={!valid || !agree || busy} onClick={() => onStart(pid, 'check')}>

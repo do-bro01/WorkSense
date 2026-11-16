@@ -14,7 +14,7 @@ function elapsed(since: string | null, now: string): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}째`
 }
 
-/** 오른쪽 패널: 직접 학습한 모델이 자세 5가지에 매긴 확률, 지금 쓰는 모델, 서버가 정한 자세 상태. */
+/** 오른쪽 패널: 직접 학습한 모델이 자세 4가지에 매긴 확률, 지금 쓰는 모델, 서버가 정한 자세 상태. */
 export function ModelPanel({ frame, context }: { frame: LiveFrame | null; context: ContextOut | null }) {
   const model = frame?.status === 'ok' ? frame.model : null
   const top = model ? topClass(model.probs) : null

@@ -2,7 +2,7 @@
 
     uv run python scripts/mock_posture.py --live      # 서버 샘플 + 라이브 뷰(127.0.0.1:8001)
 
-합성 얼굴 점이 바른 자세 → 목 빼기 → 바른 자세 → 아래 보기 → 상체 숙이기를 천천히 오간다.
+합성 얼굴 점이 바른 자세 → 목 빼기 → 바른 자세 → 아래 보기 → 다가가기를 천천히 오간다.
 실제 자세 분석 프로세스와 같은 LiveHub·LiveServer를 쓰므로 수집 API(record/start·stop)도 그대로 동작한다.
 수집 파일은 data/mock_dataset/에 쓴다 (실제 데이터와 섞이지 않게).
 """
@@ -28,14 +28,13 @@ FACE_OVAL = (
 )  # fmt: skip
 W, H = 640, 480
 RATE = 8.0
-# (자세, 초) 순환. 목 빼기·아래 보기·상체 숙이기는 머리가 화면에서 내려간다
-CYCLE = (("good", 6), ("neck_forward", 6), ("good", 4), ("looking_down", 6), ("slouch", 5))
+# (자세, 초) 순환. 목 빼기·아래 보기는 머리가 화면에서 내려간다
+CYCLE = (("good", 6), ("neck_forward", 6), ("good", 4), ("looking_down", 6), ("closer", 5))
 POSE_SHAPE = {  # 머리 내려감(정규화 y), 얼굴 크기 배율, 고개 각도(도), 어깨 내려감
     "good": (0.0, 1.0, 0.0, 0.0),
     "closer": (-0.05, 1.15, 5.0, 0.0),
     "neck_forward": (0.09, 1.03, 8.0, 0.0),
     "looking_down": (0.08, 1.02, 24.0, 0.0),
-    "slouch": (0.16, 1.2, 18.0, 0.05),
 }
 BASE_TOP = 0.2  # 바른 자세 이마 끝 y
 BASE_HALF_W = 0.11  # 바른 자세 얼굴 반폭 (정규화 x)

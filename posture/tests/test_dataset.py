@@ -39,7 +39,7 @@ def test_writer_roundtrip(tmp_path):
 
 
 def test_finish_without_frames_writes_nothing(tmp_path):
-    w = SegmentWriter(tmp_path, "P1", "head_only", "slouch", STARTED)
+    w = SegmentWriter(tmp_path, "P1", "head_only", "neck_forward", STARTED)
     assert w.finish() is None
     assert not any(tmp_path.rglob("*.gz"))
 
@@ -94,7 +94,7 @@ def test_rerecord_replaces_previous_file(tmp_path):
 
 
 def test_rerecord_keeps_other_poses_and_participants(tmp_path):
-    for pid, framing, pose in [("P1", "shoulders", "slouch"), ("P1", "head_only", "good"), ("P2", "shoulders", "good")]:
+    for pid, framing, pose in [("P1", "shoulders", "neck_forward"), ("P1", "head_only", "good"), ("P2", "shoulders", "good")]:
         w = SegmentWriter(tmp_path, pid, framing, pose, STARTED)
         w.add(record())
         w.finish()
@@ -116,7 +116,7 @@ def test_failed_rerecord_keeps_previous_file(tmp_path):
 
 
 def test_participant_progress_counts_frames(tmp_path):
-    for framing, pose, n in [("shoulders", "baseline", 3), ("shoulders", "good", 2), ("head_only", "slouch", 1)]:
+    for framing, pose, n in [("shoulders", "baseline", 3), ("shoulders", "good", 2), ("head_only", "closer", 1)]:
         w = SegmentWriter(tmp_path, "P1", framing, pose, STARTED)
         for i in range(n):
             w.add(record(i))
@@ -124,10 +124,23 @@ def test_participant_progress_counts_frames(tmp_path):
     other = SegmentWriter(tmp_path, "P2", "shoulders", "good", STARTED)
     other.add(record())
     other.finish()
-    assert participant_progress(tmp_path, "P1") == {"shoulders/baseline": 3, "shoulders/good": 2, "head_only/slouch": 1}
+    assert participant_progress(tmp_path, "P1") == {"shoulders/baseline": 3, "shoulders/good": 2, "head_only/closer": 1}
     assert participant_progress(tmp_path, "P5") == {}
 
 
 def test_participant_progress_rejects_bad_participant(tmp_path):
     with pytest.raises(ValueError):
         participant_progress(tmp_path, "../x")
+
+
+def test_slouch_segment_rejected(tmp_path):
+    """2026-11-16: 상체 숙이기는 목 빼기로 합쳐 더 찍지 않는다."""
+    with pytest.raises(ValueError):
+        SegmentWriter(tmp_path, "P1", "shoulders", "slouch", STARTED)
+
+
+def test_four_classes():
+    from posture.poses import BAD_CLASSES, CLASSES
+
+    assert CLASSES == ("good", "closer", "neck_forward", "looking_down")
+    assert BAD_CLASSES == ("neck_forward",)

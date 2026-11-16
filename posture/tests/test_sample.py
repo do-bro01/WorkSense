@@ -54,27 +54,27 @@ def test_analyzer_sends_no_person_when_face_not_found():
 
 from posture.sample import average_probs, class_fields  # noqa: E402
 
-PROBS = {"good": 0.1, "closer": 0.05, "neck_forward": 0.7, "slouch": 0.1, "looking_down": 0.05}
+PROBS = {"good": 0.1, "closer": 0.15, "neck_forward": 0.7, "looking_down": 0.05}
 
 
 def test_class_fields_bad():
     f = class_fields(PROBS, "face_shoulder")
     assert f["posture_class"] == "neck_forward"
     assert f["label"] == "bad"
-    assert f["bad_prob"] == pytest.approx(0.8)
+    assert f["bad_prob"] == pytest.approx(0.7)  # 나쁜 자세는 목 빼기 하나
     assert f["model"] == "face_shoulder"
     assert sum(f["class_probs"].values()) == pytest.approx(1.0, abs=1e-6)
 
 
 def test_class_fields_looking_down_is_good_label():
-    f = class_fields({"good": 0.1, "closer": 0.0, "neck_forward": 0.1, "slouch": 0.1, "looking_down": 0.7}, "face")
+    f = class_fields({"good": 0.1, "closer": 0.1, "neck_forward": 0.1, "looking_down": 0.7}, "face")
     assert f["posture_class"] == "looking_down"
     assert f["label"] == "good"
-    assert f["bad_prob"] == pytest.approx(0.2)
+    assert f["bad_prob"] == pytest.approx(0.1)
 
 
 def test_class_fields_renormalizes_rounding():
-    f = class_fields({"good": 0.33333, "closer": 0.33333, "neck_forward": 0.33333, "slouch": 0.0, "looking_down": 0.0}, "face")
+    f = class_fields({"good": 0.33333, "closer": 0.33333, "neck_forward": 0.33333, "looking_down": 0.0}, "face")
     assert sum(f["class_probs"].values()) == pytest.approx(1.0, abs=1e-6)
 
 

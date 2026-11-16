@@ -1,22 +1,21 @@
 // 데이터 수집 순서와 안내 문구 (설계 2026-11-13 7장 데이터 수집)
-// 기준 자세 30초 → 자세 5가지 60초 (한 사람 약 10분). 자세 이름은 posture/dataset.py의 SEGMENT_POSES와 같다.
+// 기준 자세 30초 → 자세 4가지 60초 (한 사람 약 8분). 2026-11-16 상체 숙이기는 목 빼기로 합쳐 뺐다. 자세 이름은 posture/dataset.py의 SEGMENT_POSES와 같다.
 // 2026-11-16: 어깨가 보이는 구도 하나만 찍는다. 얼굴 모델은 같은 데이터에서 얼굴 점만 골라 학습한다.
 // 머리만 나오는 구도는 학습에 쓰지 않고 "확인용"으로만 따로 찍는다 (실제 머리만 구도에서 얼굴 모델이 맞는지 시험).
 
 export type Framing = 'shoulders' | 'head_only'
-export type SegmentPose = 'baseline' | 'good' | 'closer' | 'neck_forward' | 'slouch' | 'looking_down'
+export type SegmentPose = 'baseline' | 'good' | 'closer' | 'neck_forward' | 'looking_down'
 /** train: 학습용 (어깨 보이게), check: 확인용 (머리만) */
 export type Mode = 'train' | 'check'
 
 export const MODE_FRAMING: Record<Mode, Framing> = { train: 'shoulders', check: 'head_only' }
-export const POSES_IN_ORDER: SegmentPose[] = ['baseline', 'good', 'closer', 'neck_forward', 'slouch', 'looking_down']
+export const POSES_IN_ORDER: SegmentPose[] = ['baseline', 'good', 'closer', 'neck_forward', 'looking_down']
 
 export const SEGMENT_SEC: Record<SegmentPose, number> = {
   baseline: 30,
   good: 60,
   closer: 60,
   neck_forward: 60,
-  slouch: 60,
   looking_down: 60,
 }
 export const COUNTDOWN_SEC = 3
@@ -64,10 +63,6 @@ export const POSE_GUIDE: Record<SegmentPose, { title: string; body: string }> = 
   neck_forward: {
     title: '목 빼기',
     body: '어깨는 그대로 두고 턱을 화면 쪽으로 내밀어 주세요. 평소 집중할 때 나오는 모습이면 됩니다. 중간에 화면 각도 안내가 나옵니다.',
-  },
-  slouch: {
-    title: '상체 숙이기',
-    body: '등을 둥글게 하고 상체 전체를 화면 쪽으로 숙여 주세요. 피곤할 때 앉는 모습입니다. 중간에 화면 각도 안내가 나옵니다.',
   },
   looking_down: {
     title: '아래 보기 (필기)',

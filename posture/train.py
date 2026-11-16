@@ -54,7 +54,7 @@ PATIENCE = 8
 MIN_SHOULDER_FRAMES = 20  # 어깨 프레임이 이보다 적으면 얼굴+어깨 모델을 만들지 않고 얼굴 모델을 쓴다
 METHOD_LABELS = {"rule": "규칙 (이마 높이·고개 각도)", "lr": "로지스틱 회귀 (특징값 3~6개)", "mlp": "신경망 (점 좌표)"}
 FRAMING_LABELS = {"shoulders": "어깨 보임", "head_only": "머리만"}
-CLASS_LABELS = {"good": "바른 자세", "closer": "다가가기", "neck_forward": "목 빼기", "slouch": "상체 숙이기", "looking_down": "아래 보기"}
+CLASS_LABELS = {"good": "바른 자세", "closer": "다가가기", "neck_forward": "목 빼기", "looking_down": "아래 보기"}
 
 
 # ---------- 데이터 ----------
@@ -335,7 +335,7 @@ def write_report(res: dict, path: Path) -> None:
         f"- 만든 날: {res.get('date', datetime.now(timezone.utc).date().isoformat())} (`python -m posture.train`이 만든 문서)",
         f"- 참가자 {res['participants']}명, 프레임 {res['frames']:,}개 (기준 자세 구간 제외)",
         "- 분할: 참가자 한 명씩 빼고 나머지로 학습해 그 사람으로 시험 (처음 보는 사람에 대한 성능)",
-        "- 나쁜 자세 = 목 빼기, 상체 숙이기. 아래 보기(필기)는 바로 경고할 자세가 아니다",
+        "- 나쁜 자세 = 목 빼기 (목·상체가 화면 쪽으로 나온 것 전체. 정면 카메라로는 상체 숙이기와 구별되지 않아 합쳤다). 아래 보기(필기)는 바로 경고할 자세가 아니다",
         "",
     ]
     if res.get("skipped"):
@@ -345,14 +345,14 @@ def write_report(res: dict, path: Path) -> None:
         return
 
     def table(by: dict) -> list[str]:
-        out = ["| 방식 | 5가지 정확도 | 5가지 macro-F1 | 나쁜 자세 F1 | 아래 보기를 나쁜 자세로 잘못 잡은 비율 |", "| --- | --- | --- | --- | --- |"]
+        out = ["| 방식 | 4가지 정확도 | 4가지 macro-F1 | 나쁜 자세 F1 | 아래 보기를 나쁜 자세로 잘못 잡은 비율 |", "| --- | --- | --- | --- | --- |"]
         for k in ("rule", "lr", "mlp"):
             m = by[k]
             out.append(f"| {METHOD_LABELS[k]} | {_pct(m['accuracy'])} | {_pct(m['macro_f1'])} | {_pct(m['bad_f1'])} | {_pct(m['looking_down_false_alarm'])} |")
         return out
 
     lines += ["## 종합", ""] + table(res["by_method"]) + [""]
-    lines += ["규칙은 나쁨/안 나쁨만 판정하므로 5가지 정확도가 없다.", ""]
+    lines += ["규칙은 나쁨/안 나쁨만 판정하므로 4가지 정확도가 없다.", ""]
     for f, by in res["by_framing"].items():
         lines += [f"## 구도별: {FRAMING_LABELS[f]} ({by['mlp']['frames']:,}프레임)", ""] + table(by) + [""]
     lines += ["## 신경망 혼동 행렬 (행: 실제, 열: 예측)", ""]
@@ -415,7 +415,7 @@ def run(data: Path, out: Path, report: Path, epochs: int = EPOCHS, eval_only: bo
     else:
         for k in ("rule", "lr", "mlp"):
             m = res["by_method"][k]
-            print(f"[train] {METHOD_LABELS[k]}: 5가지 {_pct(m['accuracy'])}, 나쁜 자세 F1 {_pct(m['bad_f1'])}, 아래 보기 오경보 {_pct(m['looking_down_false_alarm'])}")
+            print(f"[train] {METHOD_LABELS[k]}: 4가지 {_pct(m['accuracy'])}, 나쁜 자세 F1 {_pct(m['bad_f1'])}, 아래 보기 오경보 {_pct(m['looking_down_false_alarm'])}")
     if eval_only or len(frames.y) == 0:
         return res
 
