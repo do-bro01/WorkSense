@@ -17,7 +17,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-LABELS = ["바른 자세", "다가가기", "목 빼기", "아래 보기"]
+LABELS = ["바른 자세", "화면에 다가가기 (바른 자세로)", "거북목 (나쁜 자세)", "아래 보기"]
 
 
 def main() -> None:

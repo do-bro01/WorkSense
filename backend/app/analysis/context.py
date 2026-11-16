@@ -247,7 +247,7 @@ def single_issue_matches(issues: list[Issue], sit: Situation, rules: tuple[Rule,
     return out
 
 
-POSTURE_KIND_NAMES = {"neck_forward": "목 빼기"}
+POSTURE_KIND_NAMES = {"neck_forward": "거북목"}  # "왜?" 이유 문장용 ("거북목 3분 지속")
 
 
 def _duration(minutes: float) -> str:
