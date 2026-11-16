@@ -76,7 +76,6 @@ function shouldersVisible(frame: LiveFrame | null): boolean | null {
 function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; busy: boolean }) {
   const [pid, setPid] = useState('')
   const [agree, setAgree] = useState(false)
-  const [check, setCheck] = useState(false)
   const valid = PARTICIPANT_RE.test(pid)
   return (
     <section className="card collect-intro rise">
@@ -98,13 +97,20 @@ function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; 
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>영상은 저장하지 않고 점 좌표만 저장하는 것에 동의합니다</span>
       </label>
-      <label className="check">
-        <input type="checkbox" checked={check} onChange={(e) => setCheck(e.target.checked)} />
-        <span>확인용: 머리만 나오는 구도로 찍기 (학습에 쓰지 않습니다)</span>
-      </label>
-      <button className="primary-btn" disabled={!valid || !agree || busy} onClick={() => onStart(pid, check ? 'check' : 'train')}>
+      <button className="primary-btn" disabled={!valid || !agree || busy} onClick={() => onStart(pid, 'train')}>
         {busy ? '불러오는 중…' : '수집 시작'}
       </button>
+      {/* 확인용 촬영은 참가자가 실수로 고르지 않게 접어 둔다 (2026-11-16: 동의 칸 옆 체크 칸을 함께 눌러 머리만 구도로 시작된 일) */}
+      <details className="collect-extra">
+        <summary>진행자용: 확인용 촬영</summary>
+        <p>
+          머리만 나오는 구도로 6구간을 찍습니다. 학습에는 쓰지 않고, 얼굴 모델이 머리만 나오는 화면에서도 맞는지 시험하는 데만 씁니다. 참가자
+          촬영에서는 쓰지 않습니다.
+        </p>
+        <button className="text-btn" disabled={!valid || !agree || busy} onClick={() => onStart(pid, 'check')}>
+          확인용으로 시작
+        </button>
+      </details>
     </section>
   )
 }
@@ -315,10 +321,8 @@ export function CollectPage() {
   return (
     <section className="card collect rise">
       <div className="card-head">
-        <h2>
-          데이터 수집 · 참가자 {pid}
-          {mode === 'check' && ' · 확인용'}
-        </h2>
+        <h2>데이터 수집 · 참가자 {pid}</h2>
+        {mode === 'check' && <span className="chip warn">확인용 · 머리만 · 학습에 안 씀</span>}
         {status !== 'open' && <span className="chip bad">자세 분석 연결 안 됨</span>}
       </div>
       <div className="collect-body">

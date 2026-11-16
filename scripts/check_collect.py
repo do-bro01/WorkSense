@@ -43,8 +43,10 @@ def main() -> None:
         page.get_by_label("참가자 번호").fill(pid)
         page.get_by_label("영상은 저장하지 않고 점 좌표만 저장하는 것에 동의합니다").check()
         if check:
-            page.get_by_label("확인용: 머리만 나오는 구도로 찍기 (학습에 쓰지 않습니다)").check()
-        page.get_by_role("button", name="수집 시작").click()
+            page.get_by_text("진행자용: 확인용 촬영").click()
+            page.get_by_role("button", name="확인용으로 시작").click()
+        else:
+            page.get_by_role("button", name="수집 시작").click()
 
     def record_one(page) -> None:
         start = page.get_by_role("button", name="시작", exact=True)
@@ -65,6 +67,8 @@ def main() -> None:
 
         if "홀수 번호" not in page.inner_text(".collect-guide"):
             problems.append("높이 안내(홀수 번호)가 보이지 않음")
+        if "확인용" in page.inner_text(".collect .card-head"):
+            problems.append("학습용으로 시작했는데 확인용으로 표시됨")
 
         segments = 0
         retried = False
@@ -125,7 +129,7 @@ def main() -> None:
 
         # 확인용 모드
         enter(page, CHECK_PARTICIPANT, check=True)
-        if "확인용" not in page.inner_text(".collect h2"):
+        if "확인용" not in page.inner_text(".collect .card-head"):
             problems.append("확인용 모드 표시가 없음")
         page.get_by_role("button", name="이 구도로 시작").click()
         record_one(page)

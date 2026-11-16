@@ -706,6 +706,9 @@ footer { margin-top: 16px; color: var(--ink-faint); font-size: 12px; }
 .step-pick:focus-visible { outline: 2px solid var(--fresh-air); outline-offset: 1px; }
 .step-redo { font-size: 11px; font-weight: 400; color: var(--ink-faint); }
 .step-pick:hover .step-redo, .step-pick:focus-visible .step-redo { color: var(--fresh-air); }
+.collect-extra { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--ink-faint); }
+.collect-extra summary { cursor: pointer; }
+.collect-extra p { margin: 8px 0; }
 .collect-note { font-size: 12px; color: var(--ink-faint) !important; }
 .collect-height { padding: 8px 10px; border-radius: var(--r-sm); background: var(--well); color: var(--ink) !important; font-size: 13px; }
 .collect-guide { display: grid; gap: 10px; align-content: start; }
