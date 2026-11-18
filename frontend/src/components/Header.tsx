@@ -61,7 +61,17 @@ export function Header({
   return (
     <header className="top">
       <span className="brand">
-        <span className="brand-mark" aria-hidden="true" />
+        {/* W의 마지막 획이 바르게 앉은 사람(머리·척추·허벅지)으로 이어진다 */}
+        <svg className="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path
+            d="M4 11L8.5 24 13.5 15 18.5 24H27.5M18.5 24V14.5"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="18.5" cy="8" r="3.3" fill="var(--fresh-air)" />
+        </svg>
         WorkSense
       </span>
       <nav className="nav" aria-label="화면">

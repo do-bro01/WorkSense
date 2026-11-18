@@ -127,19 +127,10 @@ main {
   letter-spacing: -0.2px;
 }
 .brand-mark {
-  position: relative;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--fresh-air);
-}
-.brand-mark::after {
-  /* 가운데 점: 하나로 모인 판단 */
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border-radius: 50%;
-  background: var(--desk);
+  /* 선은 글자색, 머리(점)만 강조색 */
+  width: 24px;
+  height: 24px;
+  flex: none;
 }
 .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 
