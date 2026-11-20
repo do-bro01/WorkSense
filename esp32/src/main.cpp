@@ -1,17 +1,18 @@
 // WorkSense ESP32 센서 노드
 //
-// 10초마다 CO2(MH-Z19C), 온습도(SHT31), 조도(BH1750)를 읽어 서버의 POST /api/sensors로 보낸다.
+// 10초마다 CO2(SCD40·SCD41), 온습도(SHT31), 조도(BH1750)를 읽어 서버의 POST /api/sensors로 보낸다.
 // 형식은 docs/데이터형식.md 1번, 동작 원칙은 PROJECT_GUIDE.md 5장을 따른다.
 //
 // - 센서 하나가 없거나 읽기에 실패해도 멈추지 않고 그 값만 null로 보낸다.
 // - 전송이 실패하거나 Wi-Fi가 끊겨도 측정은 계속하고, 정해진 간격으로 다시 연결한다.
 // - 시각은 보내지 않는다. 서버가 받은 시각을 기록한다.
+// - Wi-Fi가 없어도 배선을 확인할 수 있게, 부팅 때 I2C 장치 목록과 매번 측정값을 시리얼에 찍는다.
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <BH1750.h>
 #include <HTTPClient.h>
-#include <MHZ19.h>
+#include <SensirionI2cScd4x.h>
 #include <WiFi.h>
 #include <Wire.h>
 
@@ -31,8 +32,7 @@ namespace {
 
 BH1750 lightMeter;
 Adafruit_SHT31 sht31;
-MHZ19 co2Sensor;
-HardwareSerial co2Serial(2);
+SensirionI2cScd4x co2Sensor;
 
 bool hasLight = false;
 bool hasSht31 = false;
@@ -70,22 +70,38 @@ void initSensors() {
   hasSht31 = sht31.begin(0x44);
   Serial.printf("[sensor] SHT31 %s\n", hasSht31 ? "OK" : "없음 (I2C 0x44 확인)");
 
-  co2Serial.begin(9600, SERIAL_8N1, PIN_CO2_RX, PIN_CO2_TX);
-  co2Sensor.begin(co2Serial);
-  // 응답이 오면 연결된 것으로 본다. 예열 중에도 버전 정보는 읽힌다.
-  char version[4] = {0};
-  co2Sensor.getVersion(version);
-  hasCo2 = co2Sensor.errorCode == RESULT_OK;
-  Serial.printf("[sensor] MH-Z19C %s\n", hasCo2 ? "OK (예열 1분)" : "응답 없음 (5V, TX/RX 교차 확인)");
+  co2Sensor.begin(Wire, SCD41_I2C_ADDR_62);
+  // 전원을 끄지 않고 리셋하면 센서가 이전 측정을 계속하고 있어서, 멈춘 뒤 다시 시작한다
+  co2Sensor.wakeUp();
+  co2Sensor.stopPeriodicMeasurement();
+  co2Sensor.reinit();
+  uint64_t serialNo = 0;
+  hasCo2 = co2Sensor.getSerialNumber(serialNo) == 0 && co2Sensor.startPeriodicMeasurement() == 0;
+  Serial.printf("[sensor] SCD4x %s\n", hasCo2 ? "OK (첫 값까지 약 5초)" : "없음 (I2C 0x62, VCC 3V3 확인)");
+}
+
+// 부팅 때 I2C에 응답하는 주소를 모두 찍는다. 0x23 조도, 0x44 온습도, 0x62 CO2가 보여야 한다.
+void scanI2c() {
+  String found;
+  for (uint8_t addr = 1; addr < 127; addr++) {
+    Wire.beginTransmission(addr);
+    if (Wire.endTransmission() == 0) found += String(" 0x") + String(addr, HEX);
+  }
+  Serial.printf("[i2c] 응답한 주소:%s\n", found.length() ? found.c_str() : " 없음 (SDA 21, SCL 22, 전원 확인)");
 }
 
 Reading measure() {
   Reading r{};
 
-  if (hasCo2 && millis() >= CO2_WARMUP_MS) {
-    int ppm = co2Sensor.getCO2();
-    r.co2Ok = co2Sensor.errorCode == RESULT_OK && ppm > 0;
-    r.co2Ppm = ppm;
+  if (hasCo2) {
+    // 센서는 5초마다 새 값을 만든다. 아직 없으면 이번 값은 null로 보낸다.
+    bool ready = false;
+    uint16_t ppm = 0;
+    float t = 0, h = 0;  // SCD4x도 온습도를 재지만 온습도는 SHT31 값을 쓴다
+    if (co2Sensor.getDataReadyStatus(ready) == 0 && ready && co2Sensor.readMeasurement(ppm, t, h) == 0) {
+      r.co2Ok = ppm > 0;
+      r.co2Ppm = ppm;
+    }
   }
   if (hasSht31) {
     float t = sht31.readTemperature();
@@ -128,7 +144,7 @@ void send(const String& body) {
   http.addHeader("Content-Type", "application/json");
   int code = http.POST(body);
   if (code == 202) {
-    Serial.printf("[http] 202 %s\n", body.c_str());
+    Serial.println("[http] 202");
   } else {
     sendFail++;
     // 음수는 연결 실패(서버 주소·핫스팟 확인), 422는 형식 오류(docs/데이터형식.md 확인)
@@ -144,6 +160,7 @@ void setup() {
   delay(500);
   Serial.println("[worksense] ESP32 started");
   initSensors();
+  scanI2c();
   connectWifi();
 }
 
@@ -157,7 +174,9 @@ void loop() {
 
   if (now - lastMeasureMs >= MEASURE_INTERVAL_MS) {
     lastMeasureMs = now;
-    send(toJson(measure()));
+    String body = toJson(measure());
+    Serial.printf("[measure] %s\n", body.c_str());
+    send(body);
   }
 
   delay(10);
