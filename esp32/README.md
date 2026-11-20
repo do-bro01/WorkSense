@@ -7,7 +7,7 @@
 1. VS Code에 PlatformIO 확장을 설치하고 이 `esp32/` 폴더를 연다.
 2. `include/secrets.example.h`를 `include/secrets.h`로 복사하고 Wi-Fi(휴대폰 핫스팟)와 서버 주소를 채운다. `secrets.h`는 커밋하지 않는다.
    - 서버 주소는 노트북이 핫스팟에 연결됐을 때의 IP다. 맥: `ipconfig getifaddr en0`, 윈도우: `ipconfig`
-   - 서버는 다른 기기에서 접속할 수 있게 `--host 0.0.0.0`으로 켜야 한다 (아래 참고)
+   - 서버는 다른 기기에서 접속할 수 있게 `scripts/run.py --lan`으로 켜야 한다 (아래 참고)
 3. 보드를 USB(데이터 케이블)로 연결하고 Upload, Monitor(115200)를 실행한다.
 
 ### 아이폰 핫스팟을 쓸 때 (2026-11-16 확인)
