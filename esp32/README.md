@@ -18,6 +18,21 @@
 
 터미널에서는 `uvx --from platformio pio run -t upload -t monitor`로도 된다.
 
+### 윈도우에서 업로드가 안 될 때
+
+2026-11-20 이동규 윈도우 노트북에서는 업로드가 실패했는데, **같은 보드·같은 케이블·같은 배선을 맥에 옮겨 꽂자 바로 올라갔다.** 펌웨어나 배선 문제가 아니라 윈도우 쪽 문제다. 오류 문구를 보고 아래에서 맞는 것을 찾는다.
+
+1. **드라이버 (가장 흔함):** 이 보드의 USB 칩은 CP2102(Silicon Labs)다. 맥은 드라이버가 기본으로 들어 있어 꽂기만 하면 `/dev/cu.usbserial-0001`로 잡히지만, 윈도우는 드라이버가 자동으로 안 깔리는 경우가 많다.
+   - 장치 관리자 → **포트(COM & LPT)**에 `Silicon Labs CP210x USB to UART Bridge (COMx)`가 보여야 한다.
+   - 없거나 **기타 장치**에 느낌표가 붙은 `CP2102 USB to UART Bridge Controller`가 있으면 Silicon Labs 사이트에서 **CP210x Universal Windows Driver**를 받아 설치하고 다시 꽂는다.
+   - 증상: 업로드 로그에 포트를 못 찾는다(`Could not open port`, `Please specify upload_port`)는 말이 나온다.
+2. **포트를 다른 프로그램이 쓰고 있음:** 시리얼 모니터(PlatformIO, Arduino IDE, 다른 터미널)가 열려 있으면 업로드가 포트를 못 연다. 윈도우는 한 포트를 한 프로그램만 쓸 수 있다.
+   - 증상: `PermissionError(13, '액세스가 거부되었습니다')`, `Access is denied`
+   - 모니터를 모두 닫고 올린 뒤 모니터를 다시 연다.
+3. **다른 COM 포트로 올림:** 블루투스 같은 다른 COM 포트가 먼저 잡히면 엉뚱한 곳으로 보낸다. `pio device list`로 CP210x 포트 번호를 보고 `pio run -t upload --upload-port COM5`처럼 지정한다.
+4. **부트 모드 진입 실패:** `Failed to connect to ESP32: Wrong boot mode detected`, `No serial data received`가 나오면, 로그에 `Connecting....`이 찍히는 동안 보드의 **BOOT 버튼을 누르고 있다가** `Writing at ...`이 나오면 뗀다.
+5. **전원:** USB 허브나 모니터 USB 포트 말고 노트북 본체 포트에 직접 꽂는다.
+
 ## 동작
 
 | 상황 | 처리 |
@@ -41,7 +56,7 @@ uv run uvicorn backend.app.main:create_app --factory --host 0.0.0.0 --port 8000
 
 ## 확인한 것
 
-- 2026-11-20 SCD4x로 바꾼 펌웨어는 윈도우에서 **빌드까지만 확인했다** (플래시 33%). 윈도우 노트북에서는 업로드가 실패해서 맥에서 올린 뒤 부팅 로그의 `[i2c]`와 `[sensor] SCD4x` 줄로 확인한다.
+- 2026-11-20 SCD4x로 바꾼 펌웨어: 윈도우에서 빌드, **맥에서 업로드와 실제 동작까지 확인했다.** 부팅 로그 `BH1750 OK`, `SHT31 OK`, `SCD4x OK`, `[i2c] 응답한 주소: 0x23 0x44 0x62`. 아이폰 핫스팟으로 10초마다 `[http] 202`, DB 저장 확인. 값은 CO2 약 1900 ppm(창문 닫은 방), 25.5°C, 습도 30%, 조도 약 43 lux.
 - 센서가 도착하기 전이라 **빌드까지만 확인했다** (`pio run` 성공, 플래시 37%). 업로드와 센서 동작은 부품 도착 후 `docs/구매목록.md` 순서로 하나씩 확인한다.
 
 ### 2026-11-16 첫 연결 (김도형 맥, CO2 센서 없이)
@@ -65,7 +80,7 @@ uv run uvicorn backend.app.main:create_app --factory --host 0.0.0.0 --port 8000
 
 - [ ] SHT31: GPIO17에 꽂힌 선(SDA)은 **GPIO21**로, GPIO16에 꽂힌 선(SCL)은 **GPIO22**로 옮긴다.
 - [ ] BH1750: SDA → **GPIO21**, SCL → **GPIO22**에 둘 다 꽂혀 있는지, 핀 헤더 납땜이 붙어 있는지 확인한다.
-- [ ] GPIO16, GPIO17은 MH-Z19C용으로 비워 둔다 (센서 TX → GPIO16, 센서 RX → GPIO17).
+- [ ] ~~GPIO16, GPIO17은 MH-Z19C용으로 비워 둔다~~ (2026-11-20 CO2 센서를 I2C인 SCD4x로 바꿔서 필요 없음)
 - [ ] 펌웨어를 올리고 시리얼 모니터에서 `[sensor] BH1750 OK`, `[sensor] SHT31 OK`가 나오는지 확인한다. 핀 이름은 보드에 인쇄된 번호(21, 22) 기준이다.
 
 Wi-Fi는 같은 날 아이폰 핫스팟에 연결되지 않았다. 스캔 목록에 핫스팟이 보이지 않았고, 끊김 이유는 코드 204(인증 시간 초과)였다. 이건 배선과 별개로 김도형이 확인한다.
@@ -78,4 +93,4 @@ Wi-Fi는 같은 날 아이폰 핫스팟에 연결되지 않았다. 스캔 목록
 - 부팅 로그: `BH1750 OK`, `SHT31 OK`, `MH-Z19C 응답 없음`(센서 없음, 정상)
 - 아이폰 핫스팟 화면을 열어 둔 상태에서 Wi-Fi 연결. 10초마다 `[http] 202`가 오고, 서버 `/api/context/current`에서 센서 연결됨, 온도 23.4°C, 습도 44%, 조도 약 300~340 lux로 확인
 
-위 "고칠 것"의 SHT31, BH1750 항목은 이 재배선으로 해결됐다. 남은 것은 MH-Z19C 연결(GPIO16, GPIO17, 5V)이다.
+위 "고칠 것"의 SHT31, BH1750 항목은 이 재배선으로 해결됐다. CO2 센서는 2026-11-20에 SCD4x로 바꿔 같은 I2C 줄에 연결했다 (위 "확인한 것" 참고).
