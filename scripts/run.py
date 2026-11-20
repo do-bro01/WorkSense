@@ -6,6 +6,7 @@
     uv run python scripts/run.py --replay data/recordings/x.jsonl --speed 10   # 기록 배속 재생 (발표용)
     uv run python scripts/run.py --demo           # 발표 시연: 30분 시나리오를 10배속으로 (약 3분, 알림 포함)
     uv run python scripts/run.py --mock-sensors   # 웹캠 자세는 실제, 센서만 가짜 (ESP32 연결 전 시연)
+    uv run python scripts/run.py --lan            # ESP32가 Wi-Fi로 값을 보낼 수 있게 서버를 같은 네트워크에 연다
 
 Ctrl+C로 전부 종료한다. 자세 분석은 바른 자세 기준값이 등록될 때까지 카메라를 열지 않고 기다린다
 (`uv run python -m posture.calibrate`).
@@ -16,6 +17,7 @@ import importlib.util
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -42,6 +44,34 @@ def load_dotenv(path: Path) -> None:
         value = value.strip().strip('"').strip("'")
         if value:
             os.environ.setdefault(key.strip(), value)
+
+
+def lan_ip() -> str | None:
+    """같은 네트워크의 다른 기기(ESP32)가 이 노트북에 접속할 때 쓸 IPv4 주소.
+
+    UDP 소켓을 바깥 주소로 '연결'만 하면(패킷은 보내지 않는다) OS가 고른 내 주소를 알 수 있다.
+    """
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+def print_lan_hint() -> None:
+    ip = lan_ip()
+    print("[run] --lan: 서버를 같은 네트워크의 다른 기기에도 엽니다 (휴대폰 핫스팟처럼 믿을 수 있는 네트워크에서만 쓰세요).")
+    if ip is None:
+        print("[run] 이 노트북의 네트워크 주소를 찾지 못했습니다. Wi-Fi 연결을 확인하세요.")
+    elif ip.startswith("192.0.0."):
+        # 아이폰 핫스팟이 맥에 IPv6만 준 경우. ESP32는 이 주소로 닿지 않는다 (esp32/README.md)
+        print(f"[run] 주소가 {ip}입니다. 핫스팟이 IPv6만 준 상태라 ESP32가 접속할 수 없습니다.")
+        print("[run] 맥: 시스템 설정 → Wi-Fi → 핫스팟 세부사항 → TCP/IP → IPv6 구성을 '링크-로컬 전용'으로 바꾸고 다시 연결하세요.")
+    else:
+        print(f"[run] ESP32의 secrets.h에 넣을 서버 주소: http://{ip}:{API_PORT}")
 
 
 def start(name: str, cmd: list[str], cwd: Path = ROOT) -> subprocess.Popen:
@@ -76,6 +106,7 @@ def main() -> None:
     parser.add_argument("--no-posture", action="store_true", help="웹캠 자세 분석을 띄우지 않음")
     parser.add_argument("--demo", action="store_true", help="발표 시연 시나리오(backend/app/demo.py)를 배속 재생, 알림 포함")
     parser.add_argument("--mock-sensors", action="store_true", help="센서만 가짜 데이터, 자세는 웹캠")
+    parser.add_argument("--lan", action="store_true", help="ESP32가 Wi-Fi로 접속할 수 있게 서버를 같은 네트워크에 연다")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
     if sum(map(bool, (args.mock, args.replay, args.demo, args.mock_sensors))) > 1:
@@ -113,6 +144,9 @@ def main() -> None:
 
     py = sys.executable
     server_cmd = [py, "-m", "uvicorn", "backend.app.main:create_app", "--factory", "--port", str(API_PORT)]
+    if args.lan:
+        server_cmd += ["--host", "0.0.0.0"]  # 기본(127.0.0.1)은 이 노트북 안에서만 접속된다
+        print_lan_hint()
     if not args.replay:
         server_cmd.append("--reload")  # 재생 중에는 코드가 바뀌어도 배속 시계가 처음으로 돌아가지 않게 끈다
     procs = [
