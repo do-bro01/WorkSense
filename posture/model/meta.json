@@ -1,0 +1,40 @@
+{
+  "input_version": 1,
+  "classes": [
+    "good",
+    "closer",
+    "neck_forward",
+    "looking_down"
+  ],
+  "inputs": {
+    "face": 129,
+    "face_shoulder": 136
+  },
+  "trained_at": "2026-11-21T12:18:31+00:00",
+  "participants": 19,
+  "frames": 26722,
+  "epochs": 6,
+  "summary": {
+    "rule": {
+      "frames": 26722,
+      "accuracy": null,
+      "macro_f1": null,
+      "bad_f1": 0.21840124578250714,
+      "looking_down_false_alarm": 0.80786249149081
+    },
+    "lr": {
+      "frames": 26722,
+      "accuracy": 0.8585060998428261,
+      "macro_f1": 0.8533177310919243,
+      "bad_f1": 0.7312116886388446,
+      "looking_down_false_alarm": 0.09138869979577945
+    },
+    "mlp": {
+      "frames": 26722,
+      "accuracy": 0.8551755108150587,
+      "macro_f1": 0.8534917553793256,
+      "bad_f1": 0.7614213197969543,
+      "looking_down_false_alarm": 0.03863172226004084
+    }
+  }
+}
