@@ -36,6 +36,8 @@ uv run python -m posture --mode continuous               # 계속 켜기 (맥 �
 - **라이브 뷰** (`live.py`): `--live-port`(기본 8001, 0이면 끔). 대시보드가 SSE로 점 좌표·특징값·모델 확률을 받는다. "영상 보기"를 켠 연결에만 JPEG를 보낸다. 시청자가 있으면 계속 켜기로 초당 최대 8회 분석하고, 서버 전송 간격은 원래 모드대로 지킨다. 화면에는 얼굴 점·윤곽과, 어깨가 보이면 MediaPipe Pose가 잡은 귀·어깨·(보이면) 팔꿈치·손목·골반 점과 공식 연결선만 그린다. Pose에는 목·척추 점이 없다 (`frontend/src/live/LiveCanvas.tsx`, 2026-11-16).
 - **데이터 수집** (`dataset.py`): 대시보드 "데이터 수집"이 `/record/start`·`/record/stop`을 부르면 그 사이 프레임의 점 좌표를 `data/dataset/`에 쓴다. 같은 자세를 다시 찍으면 예전 파일을 바꾸고, `/record/progress`로 저장된 구간을 알려 준다. 진행 방법은 [자세모델_데이터수집.md](../docs/specs/자세모델_데이터수집.md).
 - **학습** (`train.py`): `uv run --group posture --group train python -m posture.train` → 평가 보고서 `docs/specs/자세모델_평가.md`, 모델 `posture/model/`.
+- **학습 실험** (`tune.py`): `uv run --group posture --group train python -m posture.tune` → 최적화 함수·드롭아웃·배치 정규화·은닉층·데이터 증강을 비교해 설정을 고른다 (시드 3개, 맥 기준 30분~2시간). 보고서 `docs/specs/자세모델_실험.md`, 그림·숫자 `docs/figures/model/`.
+- **고른 설정으로 최종 모델**: `uv run --group posture --group train python -m posture.train --config docs/figures/model/results.json`. 추가 평가(화면 각도 구간, 얼굴 모델만, 노트북별)는 `uv run python scripts/posture_eval_extra.py`.
 - **실행** (`classifier.py`): `posture/model/`에 모델이 있고 입력 버전이 맞으면 읽어 쓴다. 없으면 시작할 때 "규칙으로 판정합니다"를 출력하고 지금처럼 특징값만 보낸다.
 - **휴식** (`break_watch.py`): 대시보드 "휴식"이면 10초마다 카메라를 잠깐 열어 사람만 확인한다. 떠났다가 돌아와 2번 보이면 휴식을 끝낸다.
 - 화면 확인 (가짜 라이브 뷰 포함): `uv run python scripts/run.py --mock` 후 `scripts/check_live.py`, `scripts/check_collect.py`.
@@ -70,6 +72,8 @@ uv run python -m posture.summarize data/experiments         # 자세별 통계 �
 | `dataset.py` | 수집 파일 쓰기·읽기 (점 좌표와 라벨만) |
 | `model_input.py` | 점 좌표 → 모델 입력 (학습과 실행이 같이 쓴다) |
 | `train.py` | 학습·평가 (규칙 / 로지스틱 회귀 / 신경망) → ONNX |
+| `tune.py` | 학습 실험 (수업 기법 비교, 설정 고르기, 학습 곡선, 다른 노트북 시험) |
+| `augment.py` | 학습용 데이터 증강 (점 회전, 점 잡음, 기준 흔들기) |
 | `classifier.py` | ONNX 모델 실행 (onnxruntime) |
 | `break_watch.py` | 휴식 중 돌아왔는지 판단 |
 | `model/` | 학습한 모델 (`posture_face.onnx`, `posture_face_shoulder.onnx`, `meta.json`). 수집 후 만든다 |

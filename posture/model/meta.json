@@ -10,10 +10,28 @@
     "face": 129,
     "face_shoulder": 136
   },
-  "trained_at": "2026-11-21T12:18:31+00:00",
+  "trained_at": "2026-11-21T15:30:10+00:00",
   "participants": 19,
   "frames": 26722,
   "epochs": 6,
+  "config": {
+    "optimizer": "adamw",
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "hidden": [
+      64,
+      32
+    ],
+    "dropout": 0.5,
+    "batchnorm": false,
+    "augment": {
+      "rotate_deg": 0.0,
+      "ratio_sd": 0.0,
+      "pitch_sd": 0.0,
+      "point_sd": 0.0
+    },
+    "batch_size": 256
+  },
   "summary": {
     "rule": {
       "frames": 26722,
@@ -31,10 +49,26 @@
     },
     "mlp": {
       "frames": 26722,
-      "accuracy": 0.8551755108150587,
-      "macro_f1": 0.8534917553793256,
-      "bad_f1": 0.7614213197969543,
-      "looking_down_false_alarm": 0.03863172226004084
+      "accuracy": 0.8570092058977622,
+      "macro_f1": 0.8547958570388824,
+      "bad_f1": 0.7551966741285577,
+      "looking_down_false_alarm": 0.018379850238257316
+    }
+  },
+  "summary_window": {
+    "lr": {
+      "frames": 762,
+      "accuracy": 0.8989501312335958,
+      "macro_f1": 0.8939480086516433,
+      "bad_f1": 0.7988165680473372,
+      "looking_down_false_alarm": 0.06896551724137931
+    },
+    "mlp": {
+      "frames": 762,
+      "accuracy": 0.8700787401574803,
+      "macro_f1": 0.8663143882290902,
+      "bad_f1": 0.7688022284122563,
+      "looking_down_false_alarm": 0.011494252873563218
     }
   }
 }
