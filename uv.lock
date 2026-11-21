@@ -1418,6 +1418,7 @@ posture = [
     { name = "scikit-learn" },
 ]
 train = [
+    { name = "matplotlib" },
     { name = "onnx" },
     { name = "torch" },
 ]
@@ -1445,6 +1446,7 @@ posture = [
     { name = "scikit-learn", specifier = ">=1.5" },
 ]
 train = [
+    { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "onnx", specifier = ">=1.23.2" },
     { name = "torch", specifier = ">=2.15.0" },
 ]

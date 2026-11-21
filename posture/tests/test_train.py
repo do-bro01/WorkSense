@@ -13,14 +13,20 @@ from posture.dataset import read_dataset, record_landmarks  # noqa: E402
 from posture.model_input import FACE_INPUT_LEN, SHOULDER_INPUT_LEN  # noqa: E402
 from posture.poses import CLASSES  # noqa: E402
 from posture.tests.synth import make_dataset  # noqa: E402
+from posture.augment import AugmentConfig  # noqa: E402
 from posture.train import (  # noqa: E402
+    Frames,
+    TrainConfig,
     build_frames,
+    config_from_dict,
+    load_config,
     check_parity,
     evaluate_loso,
     export_onnx,
     rule_is_bad,
     run,
     train_mlp,
+    window_votes,
     write_report,
 )
 
@@ -109,3 +115,60 @@ def test_run_writes_models_meta_and_report(synth_root, tmp_path):
 def test_write_report_skipped(tmp_path):
     write_report({"skipped": "참가자 부족", "participants": 1, "frames": 50}, tmp_path / "r.md")
     assert "참가자 부족" in (tmp_path / "r.md").read_text(encoding="utf-8")
+
+
+def test_build_frames_keeps_segment_and_time(frames):
+    assert frames.segment.shape == frames.y.shape and frames.t.shape == frames.y.shape
+    for sid in np.unique(frames.segment):
+        idx = frames.segment == sid
+        assert len(set(frames.y[idx].tolist())) == 1  # 한 구간은 한 자세
+        assert frames.t[idx].min() >= 0
+
+
+def test_window_votes_averages_probabilities_within_segment_window():
+    n = 6
+    fr = Frames(
+        np.zeros((n, FACE_INPUT_LEN), np.float32), np.zeros((n, SHOULDER_INPUT_LEN), np.float32), np.zeros(n, bool),
+        np.array([0, 0, 0, 0, 2, 2]), np.array(["P1"] * n, dtype=object), np.array(["shoulders"] * n, dtype=object), [{}] * n,
+        np.array([1, 1, 1, 1, 2, 2]), np.array([0.0, 1.0, 2.0, 6.0, 0.0, 1.0]),
+    )  # fmt: skip
+    probs = np.zeros((n, 4))
+    probs[[0, 1], 0] = 0.9  # 앞 묶음 3프레임 중 2개가 바른 자세
+    probs[2, 2] = 1.0
+    probs[3, 2] = 1.0  # 6초 → 다음 묶음
+    probs[[4, 5], 2] = 1.0
+    y, pred, who = window_votes(fr, probs, window_sec=5.0)
+    assert len(y) == 3
+    assert sorted(zip(y.tolist(), pred.tolist())) == [(0, 0), (0, 2), (2, 2)]
+    assert set(who.tolist()) == {"P1"}
+
+
+@pytest.mark.parametrize("opt", ["sgd", "momentum", "adam", "adamw"])
+def test_optimizers_train(frames, opt):
+    cfg = TrainConfig(optimizer=opt, lr=0.05 if opt in ("sgd", "momentum") else 1e-3)
+    model = train_mlp(frames.x_face, frames.y, epochs=15, cfg=cfg)
+    acc = (model(torch.as_tensor(frames.x_face)).argmax(1).numpy() == frames.y).mean()
+    assert acc > 0.5
+
+
+def test_history_and_batchnorm_export(frames, tmp_path):
+    cfg = TrainConfig(hidden=(32, 16), dropout=0.0, batchnorm=True, augment=AugmentConfig(rotate_deg=5, ratio_sd=0.03, point_sd=0.005))
+    model = train_mlp(frames.x_face, frames.y, val=(frames.x_face, frames.y), epochs=6, cfg=cfg, history=True)
+    assert 1 <= len(model.history) <= 6
+    assert {"epoch", "train_loss", "train_acc", "val_loss", "val_acc"} <= set(model.history[0])
+    path = tmp_path / "bn.onnx"
+    export_onnx(model, path, FACE_INPUT_LEN)
+    assert check_parity(model, path, FACE_INPUT_LEN) <= 1e-4
+
+
+def test_config_describe():
+    assert "AdamW" in TrainConfig().describe()
+    assert "배치 정규화 켬" in TrainConfig(batchnorm=True).describe()
+
+
+def test_config_roundtrip_and_load_tune_results(tmp_path):
+    cfg = TrainConfig(optimizer="momentum", lr=0.01, hidden=(128, 64), dropout=0.5, batchnorm=True, augment=AugmentConfig(rotate_deg=10, point_sd=0.01))
+    assert config_from_dict(cfg.to_dict()) == cfg
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps({"chosen": cfg.to_dict(), "other": 1}), encoding="utf-8")
+    assert load_config(path) == cfg
