@@ -136,7 +136,9 @@ export function PosturePage({ context }: { context: ContextOut | null }) {
       <p className="live-foot">
         {frame?.model
           ? '구글 MediaPipe가 찾은 얼굴·어깨 점으로 직접 학습한 모델이 자세를 판정합니다.'
-          : '구글 MediaPipe가 찾은 얼굴·어깨 점으로 판정합니다. 학습한 모델이 없어 지금은 규칙(이마 높이·고개 각도)을 씁니다.'}{' '}
+          : frame?.status === 'ok'
+            ? '구글 MediaPipe가 찾은 얼굴·어깨 점으로 판정합니다. 학습한 모델이 없어 지금은 규칙(이마 높이·고개 각도)을 씁니다.'
+            : '구글 MediaPipe가 찾은 얼굴·어깨 점으로 자세를 판정합니다.'}{' '}
         점선은 등록한 바른 자세입니다.
         {video ? ' 영상은 이 화면에만 보이고 저장하지 않습니다.' : ' 영상은 꺼져 있습니다. 점 좌표만 보입니다.'}
       </p>
