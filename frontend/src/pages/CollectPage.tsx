@@ -76,7 +76,24 @@ function shouldersVisible(frame: LiveFrame | null): boolean | null {
 function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; busy: boolean }) {
   const [pid, setPid] = useState('')
   const [agree, setAgree] = useState(false)
+  const [saved, setSaved] = useState(0) // 이 번호로 이미 저장된 구간 수
   const valid = PARTICIPANT_RE.test(pid)
+  // 이미 쓴 번호를 새 참가자에게 주면 다시 찍기로 예전 기록이 바뀔 수 있어서 미리 알린다 (2026-11-22, P1~P19 사용 중)
+  useEffect(() => {
+    setSaved(0)
+    if (!valid) return
+    let alive = true
+    const timer = window.setTimeout(async () => {
+      const res = await getLive(`/record/progress?participant=${encodeURIComponent(pid)}`)
+      if (!alive || !res.ok) return
+      const segments = (res.data.segments ?? {}) as Record<string, number>
+      setSaved(Object.values(segments).filter((n) => typeof n === 'number' && n > 0).length)
+    }, 300)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [pid, valid])
   return (
     <section className="card collect-intro rise">
       <h2>데이터 수집</h2>
@@ -90,8 +107,13 @@ function Intro({ onStart, busy }: { onStart: (pid: string, mode: Mode) => void; 
       </ul>
       <label className="field">
         <span>참가자 번호</span>
-        <input value={pid} onChange={(e) => setPid(e.target.value.trim())} placeholder="P1" maxLength={4} aria-invalid={pid !== '' && !valid} />
+        <input value={pid} onChange={(e) => setPid(e.target.value.trim())} placeholder="예: P20" maxLength={4} aria-invalid={pid !== '' && !valid} />
         {pid !== '' && !valid && <small>P1~P999 형식으로 적어 주세요.</small>}
+        {valid && saved > 0 && (
+          <small className="collect-warn" role="status">
+            {pid}는 이미 {saved}개 구간이 저장된 번호입니다. 같은 사람이 이어서 찍을 때만 쓰고, 새 참가자는 다른 번호를 쓰세요.
+          </small>
+        )}
       </label>
       <label className="check">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />

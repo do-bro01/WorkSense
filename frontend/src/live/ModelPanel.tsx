@@ -8,6 +8,13 @@ const MODEL_LABELS: Record<string, string> = {
   face: '얼굴 모델 (어깨가 안 보임)',
 }
 
+/** 모델 이름 칸. 모델 정보는 분석 프레임에만 실려 오므로, 프레임이 없거나 얼굴을 못 찾았을 때를 "모델 없음"과 구별한다. */
+export function modelHeadline(frame: LiveFrame | null): string {
+  if (!frame) return '자세 분석 꺼짐'
+  if (frame.status !== 'ok') return '판정 대기'
+  return frame.model ? MODEL_LABELS[frame.model.name] : '모델 없음 · 규칙으로 판정'
+}
+
 function elapsed(since: string | null, now: string): string {
   if (!since) return ''
   const s = Math.max(0, Math.round((new Date(now).getTime() - new Date(since).getTime()) / 1000))
@@ -24,7 +31,7 @@ export function ModelPanel({ frame, context }: { frame: LiveFrame | null; contex
   return (
     <aside className="model-panel" aria-label="모델 판정">
       <p className="panel-kicker">자세 판정</p>
-      <p className="model-name">{model ? MODEL_LABELS[model.name] : '모델 없음 · 규칙으로 판정'}</p>
+      <p className="model-name">{modelHeadline(frame)}</p>
       <ul className="probs">
         {POSTURE_CLASSES.map((c) => {
           const p = model?.probs[c] ?? 0
