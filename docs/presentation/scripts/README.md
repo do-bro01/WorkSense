@@ -13,3 +13,7 @@ python3 docs/presentation/scripts/make_sources.py <테스트 개수>            
 - 테스트 개수는 `uv run pytest -q`의 통과 개수다.
 - `build_deck.py`는 git에 없는 두 가지를 읽는다: 11/18 학술회 자료 `docs/presentation/WorkSense_김도형.pptx`, 하드웨어 사진 `docs/figures/hardware/hw3~hw6`.
 - `build_short.py` 끝부분에 사용자가 PowerPoint에서 직접 고친 것(표지 큰 판단 엔진 그림, 2장 제목, 하드웨어 사진 설명 폭)을 다시 적용하는 코드가 있다. **pptx를 직접 고쳤다면 다시 만들기 전에 그 수정을 이 스크립트에 옮겨 적는다.** 그러지 않으면 덮어써진다.
+
+## 2026-11-24부터: 7분 버전은 사용자 원본
+
+`05_WorkSense.pptx`(7분 버전)에는 사용자가 PowerPoint에서 넣은 사진(6장 데이터 수집 장면)과 애니메이션(그 사진이 클릭하면 사라짐)이 있다. 애니메이션은 이 스크립트들이 만들지 않으므로 **`build_short.py`로 7분 버전을 다시 만들지 않는다.** 숫자가 바뀌면 원본 파일에서 해당 글자·차트 값만 바꾼다. 20분 버전은 계속 `build_deck.py`로 만들어도 된다. `build_short.py`는 7분 버전을 처음 만든 방법의 기록으로 남긴다.

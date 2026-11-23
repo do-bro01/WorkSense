@@ -1,6 +1,8 @@
 """05_WorkSense_20분버전.pptx → 05_WorkSense.pptx (7분 버전: 본편 12장 + 부록).
 
 본편은 20분 버전의 장을 그대로 쓰고 발표자 메모만 짧게 바꾼다. 나머지 장은 감사합니다 뒤 부록으로 옮긴다.
+
+2026-11-24 03:23 이후 05_WorkSense.pptx는 사용자가 사진·애니메이션을 넣은 원본이다. 이 스크립트로 다시 만들면 그것이 사라지므로 쓰지 않는다 (README 참고).
 """
 import json
 from pathlib import Path
