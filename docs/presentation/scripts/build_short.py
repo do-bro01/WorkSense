@@ -114,7 +114,7 @@ for n in APPENDIX:
 from pptx.util import Emu
 PXE = 12192000 / 1333
 cover = slides[0]
-big = cover.shapes.add_picture(str(ROOT / "docs/figures/engine_network_권고.png"), Emu(round(1031 * PXE)), Emu(round(7 * PXE)), Emu(round(242 * PXE)), Emu(round(242 * PXE)))
+big = cover.shapes.add_picture(str(ROOT / "docs/figures/engine_network_권고.png"), Emu(round(994 * PXE)), Emu(round(2 * PXE)), Emu(round(238 * PXE)), Emu(round(238 * PXE)))  # 03:17에 위치 조정
 big.name = "engine-network"
 cover.shapes._spTree.remove(big._element)
 cover.shapes._spTree.insert(2, big._element)  # 사용자 파일처럼 다른 도형 뒤(맨 아래쪽)에
@@ -122,6 +122,19 @@ rep(slides[1], "경고 3개 대신 행동 1개", "3가지 경고를 하나로")
 for sh in slides[4].shapes:
     if sh.has_text_frame and sh.text_frame.text.startswith("빵판에 ESP32와 센서 연결"):
         sh.width = Emu(round(504 * PXE))
+# 2026-11-24 03:17: 표지 제목·부제 폭, 학습 기법 장 제목·문구
+for sh in cover.shapes:
+    if sh.has_text_frame and sh.text_frame.text in ("개인 작업환경 관리 시스템", "자세·실내 공기·작업 시간을 결합한 행동 권고"):
+        sh.width = Emu(round(1137 * PXE))
+s10 = slides[9]
+rep(s10, "컴퓨터비전응용에서 배운 딥러닝 학습 기법 비교", "딥러닝 학습 기법 비교")
+for sh in s10.shapes:
+    if sh.has_text_frame:
+        t = sh.text_frame.text
+        if t.startswith("검증 손실 최저") and "과대적합" in t:
+            set_para(sh.text_frame.paragraphs[0], t.replace("과대적합", "과적합"))
+        elif t.startswith("최적화 알고리즘("):
+            sh.width = Emu(round(1165 * PXE))
 
 lst = prs.slides._sldIdLst
 ids = list(lst)
