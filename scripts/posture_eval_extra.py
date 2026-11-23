@@ -7,7 +7,7 @@
 
 - 화면 각도 구간: 수집 안내가 각 60초 구간의 20초쯤 화면을 젖히고 40초쯤 세우게 한다. 그래서 20~40초 프레임을 "각도를 바꾼 구간"으로 본다
 - 얼굴 모델만: 어깨가 화면 밖일 때 쓰는 모델을 모든 프레임에 썼을 때. 기본은 어깨가 보이면 얼굴+어깨 모델
-- 노트북별: P1~P11 김도형 맥, P12~P19 이동규 노트북 (참가자 번호 변경 2026-11-21)
+- 노트북별: P12~P19 이동규 노트북, 나머지(P1~P11, P20~) 김도형 맥 (참가자 번호 변경 2026-11-21)
 """
 
 import json
@@ -40,7 +40,7 @@ RESULTS = ROOT / "docs" / "figures" / "model" / "results.json"
 OUT_JSON = ROOT / "docs" / "figures" / "model" / "extra.json"
 REPORT = ROOT / "docs" / "specs" / "자세모델_추가평가.md"
 ANGLE_FROM, ANGLE_TO = 20.0, 40.0
-MAC = {f"P{i}" for i in range(1, 12)}
+LAPTOP = {f"P{i}" for i in range(12, 20)}  # 이동규 노트북. 나머지는 김도형 맥
 
 
 def main() -> None:
@@ -83,7 +83,7 @@ def main() -> None:
 
     everything = np.ones(n, dtype=bool)
     angle = (frames.t >= ANGLE_FROM) & (frames.t < ANGLE_TO)
-    mac = np.isin(frames.participant, list(MAC))
+    mac = ~np.isin(frames.participant, list(LAPTOP))
     shoulder = frames.has_shoulder
     res = {
         "config": cfg.describe(),
@@ -124,7 +124,7 @@ def main() -> None:
     L.append(row("얼굴 모델만", res["face_only_on_shoulder_frames"]))
     L.append(row("얼굴+어깨 모델", res["face_shoulder_on_shoulder_frames"]))
     L += ["", "## 노트북별 (전체 참가자로 한 명씩 빼고 시험)", "", *head]
-    L.append(row("김도형 맥 (P1~P11)", res["device"]["mac"]))
+    L.append(row(f"김도형 맥 ({int(mac.sum()):,}프레임)", res["device"]["mac"]))
     L.append(row("이동규 노트북 (P12~P19)", res["device"]["laptop"]))
     L.append("")
     REPORT.write_text("\n".join(L), encoding="utf-8")

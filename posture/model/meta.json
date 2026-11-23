@@ -10,19 +10,19 @@
     "face": 129,
     "face_shoulder": 136
   },
-  "trained_at": "2026-11-21T15:30:10+00:00",
-  "participants": 19,
-  "frames": 26722,
-  "epochs": 6,
+  "trained_at": "2026-11-23T18:01:59+00:00",
+  "participants": 20,
+  "frames": 28068,
+  "epochs": 10,
   "config": {
-    "optimizer": "adamw",
-    "lr": 0.001,
+    "optimizer": "momentum",
+    "lr": 0.01,
     "weight_decay": 0.0001,
     "hidden": [
       64,
       32
     ],
-    "dropout": 0.5,
+    "dropout": 0.2,
     "batchnorm": false,
     "augment": {
       "rotate_deg": 0.0,
@@ -34,40 +34,40 @@
   },
   "summary": {
     "rule": {
-      "frames": 26722,
+      "frames": 28068,
       "accuracy": null,
       "macro_f1": null,
-      "bad_f1": 0.21840124578250714,
+      "bad_f1": 0.24108346611104303,
       "looking_down_false_alarm": 0.80786249149081
     },
     "lr": {
-      "frames": 26722,
-      "accuracy": 0.8585060998428261,
-      "macro_f1": 0.8533177310919243,
-      "bad_f1": 0.7312116886388446,
-      "looking_down_false_alarm": 0.09138869979577945
+      "frames": 28068,
+      "accuracy": 0.864471996579735,
+      "macro_f1": 0.8605532340379809,
+      "bad_f1": 0.7482621260642037,
+      "looking_down_false_alarm": 0.08628318584070796
     },
     "mlp": {
-      "frames": 26722,
-      "accuracy": 0.8570092058977622,
-      "macro_f1": 0.8547958570388824,
-      "bad_f1": 0.7551966741285577,
-      "looking_down_false_alarm": 0.018379850238257316
+      "frames": 28068,
+      "accuracy": 0.8713837822431239,
+      "macro_f1": 0.870801927925076,
+      "bad_f1": 0.7936106983655274,
+      "looking_down_false_alarm": 0.01701837985023826
     }
   },
   "summary_window": {
     "lr": {
-      "frames": 762,
-      "accuracy": 0.8989501312335958,
-      "macro_f1": 0.8939480086516433,
-      "bad_f1": 0.7988165680473372,
+      "frames": 798,
+      "accuracy": 0.9022556390977443,
+      "macro_f1": 0.8986468316588607,
+      "bad_f1": 0.8142076502732241,
       "looking_down_false_alarm": 0.06896551724137931
     },
     "mlp": {
-      "frames": 762,
-      "accuracy": 0.8700787401574803,
-      "macro_f1": 0.8663143882290902,
-      "bad_f1": 0.7688022284122563,
+      "frames": 798,
+      "accuracy": 0.8884711779448622,
+      "macro_f1": 0.8870323551632036,
+      "bad_f1": 0.8102564102564103,
       "looking_down_false_alarm": 0.011494252873563218
     }
   }
