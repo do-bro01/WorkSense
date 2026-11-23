@@ -1,111 +1,111 @@
 {
- "config": "AdamW lr 0.001, 은닉층 64-32, 드롭아웃 0.5, 배치 정규화 끔, 증강 없음",
- "frames": 26722,
- "angle_frames": 8831,
+ "config": "SGD+Momentum lr 0.01, 은닉층 64-32, 드롭아웃 0.2, 배치 정규화 끔, 증강 없음",
+ "frames": 28068,
+ "angle_frames": 9277,
  "overall": {
   "rule": {
-   "frames": 26722,
+   "frames": 28068,
    "accuracy": null,
    "macro_f1": null,
-   "bad_f1": 0.21840124578250714,
+   "bad_f1": 0.24108346611104303,
    "looking_down_false_alarm": 0.80786249149081
   },
   "lr": {
-   "frames": 26722,
-   "accuracy": 0.8574208517326547,
-   "macro_f1": 0.8523082492782514,
-   "bad_f1": 0.7306599832915622,
-   "looking_down_false_alarm": 0.09496255956432947
+   "frames": 28068,
+   "accuracy": 0.8631893971782814,
+   "macro_f1": 0.8592697891988572,
+   "bad_f1": 0.7473929961089494,
+   "looking_down_false_alarm": 0.08968686181075562
   },
   "mlp": {
-   "frames": 26722,
-   "accuracy": 0.8536786168699948,
-   "macro_f1": 0.851464926837074,
-   "bad_f1": 0.751434034416826,
-   "looking_down_false_alarm": 0.018890401633764466
+   "frames": 28068,
+   "accuracy": 0.8709206213481545,
+   "macro_f1": 0.870453737723666,
+   "bad_f1": 0.7936414048059149,
+   "looking_down_false_alarm": 0.01701837985023826
   }
  },
  "angle": {
   "rule": {
-   "frames": 8831,
+   "frames": 9277,
    "accuracy": null,
    "macro_f1": null,
-   "bad_f1": 0.2527930631982658,
+   "bad_f1": 0.2768942937324602,
    "looking_down_false_alarm": 0.8216159496327388
   },
   "lr": {
-   "frames": 8831,
-   "accuracy": 0.8415807949269618,
-   "macro_f1": 0.8379487619788697,
-   "bad_f1": 0.7095365202620724,
-   "looking_down_false_alarm": 0.08971668415529906
+   "frames": 9277,
+   "accuracy": 0.8497359060040961,
+   "macro_f1": 0.8470066446023179,
+   "bad_f1": 0.7253248233416913,
+   "looking_down_false_alarm": 0.08551941238195174
   },
   "mlp": {
-   "frames": 8831,
-   "accuracy": 0.8084022194541954,
-   "macro_f1": 0.8077087186189982,
-   "bad_f1": 0.6794433036732831,
-   "looking_down_false_alarm": 0.00944386149003148
+   "frames": 9277,
+   "accuracy": 0.8347526139915921,
+   "macro_f1": 0.8363366312146925,
+   "bad_f1": 0.7351259792504764,
+   "looking_down_false_alarm": 0.007869884575026232
   }
  },
  "steady": {
   "rule": {
-   "frames": 17891,
+   "frames": 18791,
    "accuracy": null,
    "macro_f1": null,
-   "bad_f1": 0.19649495485926713,
+   "bad_f1": 0.21789176090468498,
    "looking_down_false_alarm": 0.8012594458438287
   },
   "lr": {
-   "frames": 17891,
-   "accuracy": 0.8652395058968196,
-   "macro_f1": 0.8593397541968335,
-   "bad_f1": 0.741750541470251,
-   "looking_down_false_alarm": 0.09748110831234257
+   "frames": 18791,
+   "accuracy": 0.8698313022191475,
+   "macro_f1": 0.8653044575244353,
+   "bad_f1": 0.7588325652841782,
+   "looking_down_false_alarm": 0.09168765743073048
   },
   "mlp": {
-   "frames": 17891,
-   "accuracy": 0.8760270527080655,
-   "macro_f1": 0.873241036296598,
-   "bad_f1": 0.7900599828620394,
-   "looking_down_false_alarm": 0.023425692695214106
+   "frames": 18791,
+   "accuracy": 0.8887765419615774,
+   "macro_f1": 0.8874160292116654,
+   "bad_f1": 0.8250397636900705,
+   "looking_down_false_alarm": 0.021410579345088162
   }
  },
  "face_only": {
-  "frames": 26722,
-  "accuracy": 0.8245266072898735,
-  "macro_f1": 0.8205660451944927,
-  "bad_f1": 0.6653712934020445,
-  "looking_down_false_alarm": 0.011402314499659632
+  "frames": 28068,
+  "accuracy": 0.8381430810887844,
+  "macro_f1": 0.8371354809281282,
+  "bad_f1": 0.7022039197742698,
+  "looking_down_false_alarm": 0.0017018379850238256
  },
  "face_shoulder_on_shoulder_frames": {
-  "frames": 26384,
-  "accuracy": 0.8571482716798059,
-  "macro_f1": 0.8542788954039526,
-  "bad_f1": 0.7565359477124183,
-  "looking_down_false_alarm": 0.018890401633764466
+  "frames": 27729,
+  "accuracy": 0.8743914313534566,
+  "macro_f1": 0.8734341522837373,
+  "bad_f1": 0.7991821899136756,
+  "looking_down_false_alarm": 0.01701837985023826
  },
  "face_only_on_shoulder_frames": {
-  "frames": 26384,
-  "accuracy": 0.8276228016979987,
-  "macro_f1": 0.8226269275588332,
-  "bad_f1": 0.6684598698481562,
-  "looking_down_false_alarm": 0.011402314499659632
+  "frames": 27729,
+  "accuracy": 0.8412131703270944,
+  "macro_f1": 0.8392909709962836,
+  "bad_f1": 0.7056432702829452,
+  "looking_down_false_alarm": 0.0017018379850238256
  },
  "device": {
   "mac": {
-   "frames": 16594,
-   "accuracy": 0.8322285163312041,
-   "macro_f1": 0.8383279271246401,
-   "bad_f1": 0.7636712503997442,
-   "looking_down_false_alarm": 0.03300539511266265
+   "frames": 17940,
+   "accuracy": 0.8476588628762541,
+   "macro_f1": 0.8542824181799251,
+   "bad_f1": 0.7954189506656225,
+   "looking_down_false_alarm": 0.029197080291970802
   },
   "laptop": {
    "frames": 10128,
-   "accuracy": 0.8888230647709321,
-   "macro_f1": 0.8652508349041318,
-   "bad_f1": 0.7152317880794702,
-   "looking_down_false_alarm": 0.002568807339449541
+   "accuracy": 0.9121248025276462,
+   "macro_f1": 0.8954159598462236,
+   "bad_f1": 0.7881535207011182,
+   "looking_down_false_alarm": 0.0029357798165137615
   }
  }
 }

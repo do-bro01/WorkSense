@@ -1,0 +1,15 @@
+# 05_WorkSense 발표자료 만들기
+
+학습 결과(`docs/figures/model/results.json`, `extra.json`)가 바뀌면 아래 순서로 두 버전과 대본, 숫자 출처를 다시 만든다.
+
+```bash
+uv run --no-project --with python-pptx --with pillow python docs/presentation/scripts/build_deck.py <테스트 개수>   # 20분 버전
+uv run --no-project --with python-pptx python docs/presentation/scripts/build_short.py                           # 7분 버전 (20분 버전에서)
+uv run --no-project --with python-pptx python docs/presentation/scripts/make_script.py 20                        # 20분 대본
+uv run --no-project --with python-pptx python docs/presentation/scripts/make_script.py 7                         # 7분 대본
+python3 docs/presentation/scripts/make_sources.py <테스트 개수>                                                   # 숫자 출처
+```
+
+- 테스트 개수는 `uv run pytest -q`의 통과 개수다.
+- `build_deck.py`는 git에 없는 두 가지를 읽는다: 11/18 학술회 자료 `docs/presentation/WorkSense_김도형.pptx`, 하드웨어 사진 `docs/figures/hardware/hw3~hw6`.
+- `build_short.py` 끝부분에 사용자가 PowerPoint에서 직접 고친 것(표지 큰 판단 엔진 그림, 2장 제목, 하드웨어 사진 설명 폭)을 다시 적용하는 코드가 있다. **pptx를 직접 고쳤다면 다시 만들기 전에 그 수정을 이 스크립트에 옮겨 적는다.** 그러지 않으면 덮어써진다.
