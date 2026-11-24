@@ -44,13 +44,13 @@ rules:
       - {type: posture, min_severity: warning}
       - {type: co2, min_severity: caution, trend: worsening}
 
-  # 나쁜 자세 약 15분 (BAD는 나쁜 자세 3분 뒤에 되므로 BAD 12분) + 연속 착석 100분
+  # 나쁜 자세 약 15분 (BAD는 나쁜 자세 1분 뒤에 되므로 BAD 14분) + 연속 착석 100분
   - id: break_instead_of_posture
     action: take_break
     message: 자세를 고치기보다 잠깐 쉬는 것이 좋겠습니다. 일어나서 5분 몸을 풀어 주세요.
     cooldown_min: 30
     require:
-      - {type: posture, min_severity: bad, min_since_min: 12}
+      - {type: posture, min_severity: bad, min_since_min: 14}
       - {type: sitting, min_severity: warning}
 
   - id: ventilate

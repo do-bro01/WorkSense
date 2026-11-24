@@ -76,6 +76,19 @@ class PostureTracker:
     _not_down_since: datetime | None = field(default=None, repr=False)  # 아래 보기 중 다른 자세가 시작된 시각
 
     @property
+    def bad_after_sec(self) -> float:
+        """BAD가 되는 시간. 설정에서 경고 시간을 늘려도 BAD가 경고보다 먼저 오지 않게 경고의 두 배와 기준값 중 긴 쪽 (2026-11-24)."""
+        return max(self.rule.bad_after_sec, 2 * self.rule.warning_after_sec)
+
+    @property
+    def bad_streak_sec(self) -> float:
+        """지금 이어지고 있는 나쁜 자세의 길이(초). 바른 자세가 시작되면 멈추고, recover_sec 전에 다시 나빠지면 이어서 센다."""
+        if self._bad_since is None or self.last_at is None:
+            return 0.0
+        end = self._good_since or self.last_at
+        return max((end - self._bad_since).total_seconds(), 0.0)
+
+    @property
     def bad_kind(self) -> str | None:
         """이어지고 있는 나쁜 자세에서 가장 많이 나온 종류 (지금은 목 빼기 하나). 모델이 없으면 None."""
         if self._bad_since is None or not self._bad_kinds:
@@ -151,7 +164,7 @@ class PostureTracker:
         if self._bad_since is None:
             return "good"
         elapsed = (at - self._bad_since).total_seconds()
-        if elapsed >= self.rule.bad_after_sec:
+        if elapsed >= self.bad_after_sec:
             return "bad"
         if elapsed >= self.rule.warning_after_sec:
             return "warning"

@@ -720,6 +720,9 @@ footer { margin-top: 16px; color: var(--ink-faint); font-size: 12px; }
   .collect-body { grid-template-columns: 1fr; }
 }
 .posture-kind { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.posture-stage { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); }
+.posture-stage .chip { font-size: 11px; margin-left: 0; }
+.stage-time { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- 권고 반응 버튼, 왜? ---------- */
 .now-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

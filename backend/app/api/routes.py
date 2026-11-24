@@ -276,6 +276,9 @@ def current_context(request: Request) -> ContextOut:
         kind=pm.kind(now),
         bad_kind=pm.bad_kind(now),
         looking_down_minutes=pm.looking_down_minutes(now),
+        bad_streak_sec=pm.bad_streak_sec(now),
+        warning_after_sec=pm.thresholds()[0],
+        bad_after_sec=pm.thresholds()[1],
         class_probs=sample.class_probs if sample and not pm.is_stale(now) else None,
         model=sample.model if sample and not pm.is_stale(now) else None,
     )

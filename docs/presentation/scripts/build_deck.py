@@ -395,6 +395,10 @@ for _, p in para_iter(S[9]):
         set_para(p, p.text.replace("모델 파일 수백 KB", "모델 파일 수십 KB"))
 note(9, [("30명", f"{NP}명"), ("수백 KB", "수십 KB"), ("수백 킬로바이트", "수십 킬로바이트")])
 
+# BAD 기준 3분 → 1분 (2026-11-24 사용자 결정)
+rep(9, "30초 이어지면 WARNING, 3분이면 BAD", "30초 이어지면 WARNING, 1분이면 BAD")
+note(9, [("3분 이어지면 BAD", "1분 이어지면 BAD")])
+
 # ---------- 10 학습 기법 ----------
 c = chart(10, 0)
 exps = {e["name"]: e["scores"]["frame"]["bad_f1"]["mean"] for e in R["experiments"]}

@@ -15,6 +15,13 @@ export function modelHeadline(frame: LiveFrame | null): string {
   return frame.model ? MODEL_LABELS[frame.model.name] : '모델 없음 · 규칙으로 판정'
 }
 
+/** 30 → "30초", 60 → "1분", 90 → "1분 30초" */
+function secText(sec: number): string {
+  const m = Math.floor(sec / 60)
+  const s = Math.round(sec % 60)
+  return m === 0 ? `${s}초` : s === 0 ? `${m}분` : `${m}분 ${s}초`
+}
+
 function elapsed(since: string | null, now: string): string {
   if (!since) return ''
   const s = Math.max(0, Math.round((new Date(now).getTime() - new Date(since).getTime()) / 1000))
@@ -59,7 +66,7 @@ export function ModelPanel({ frame, context }: { frame: LiveFrame | null; contex
           <span className="since">{posture.state !== 'unknown' ? elapsed(posture.since, context.generated_at) : ''}</span>
         </div>
       )}
-      <p className="panel-foot">나쁜 자세가 30초 이어지면 WARNING, 3분이면 BAD가 됩니다. 잠깐 숙인 것은 세지 않습니다.</p>
+      <p className="panel-foot">나쁜 자세가 {secText(posture?.warning_after_sec ?? 30)} 이어지면 WARNING, {secText(posture?.bad_after_sec ?? 60)}이면 BAD가 됩니다. 잠깐 숙인 것은 세지 않습니다.</p>
     </aside>
   )
 }

@@ -236,6 +236,10 @@ class PostureView(_Strict):
     kind: PostureClass | None = Field(default=None, description="마지막 샘플의 자세 종류")
     bad_kind: PostureClass | None = Field(default=None, description="이어지는 나쁜 자세의 종류 (지금은 목 빼기 하나)")
     looking_down_minutes: float = Field(default=0, description="아래 보기가 이어진 분")
+    # 경고 단계까지 남은 시간을 보여 주려고 (2026-11-24)
+    bad_streak_sec: float = Field(default=0, description="지금 이어지고 있는 나쁜 자세의 길이(초)")
+    warning_after_sec: float | None = Field(default=None, description="나쁜 자세가 이만큼 이어지면 WARNING")
+    bad_after_sec: float | None = Field(default=None, description="나쁜 자세가 이만큼 이어지면 BAD")
     class_probs: dict[PostureClass, float] | None = None
     model: PostureModel | None = None
 

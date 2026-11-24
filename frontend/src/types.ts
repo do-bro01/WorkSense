@@ -37,6 +37,10 @@ export interface PostureView {
   kind?: PostureClass | null
   bad_kind?: PostureClass | null
   looking_down_minutes?: number
+  // 경고 단계까지 남은 시간 (2026-11-24)
+  bad_streak_sec?: number
+  warning_after_sec?: number | null
+  bad_after_sec?: number | null
   class_probs?: Partial<Record<PostureClass, number>> | null
   model?: 'face' | 'face_shoulder' | null
 }
