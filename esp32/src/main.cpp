@@ -40,6 +40,8 @@ bool hasCo2 = false;
 
 unsigned long lastMeasureMs = 0;
 unsigned long lastWifiTryMs = 0;
+unsigned long lastCo2InitMs = 0;
+int co2Miss = 0;  // CO2 값이 연속으로 없던 측정 횟수
 unsigned long sendFail = 0;
 
 struct Reading {
@@ -61,6 +63,18 @@ void connectWifi() {
   lastWifiTryMs = millis();
 }
 
+// CO2 센서를 처음부터 다시 시작한다 (약 0.6초 걸림). 부팅 때와 스스로 회복할 때 쓴다.
+// 전원을 끄지 않고 리셋하면 센서가 이전 측정을 계속하고 있어서, 멈춘 뒤 다시 시작한다
+bool initCo2() {
+  lastCo2InitMs = millis();
+  co2Miss = 0;
+  co2Sensor.wakeUp();
+  co2Sensor.stopPeriodicMeasurement();
+  co2Sensor.reinit();
+  uint64_t serialNo = 0;
+  return co2Sensor.getSerialNumber(serialNo) == 0 && co2Sensor.startPeriodicMeasurement() == 0;
+}
+
 void initSensors() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 
@@ -71,12 +85,7 @@ void initSensors() {
   Serial.printf("[sensor] SHT31 %s\n", hasSht31 ? "OK" : "없음 (I2C 0x44 확인)");
 
   co2Sensor.begin(Wire, SCD41_I2C_ADDR_62);
-  // 전원을 끄지 않고 리셋하면 센서가 이전 측정을 계속하고 있어서, 멈춘 뒤 다시 시작한다
-  co2Sensor.wakeUp();
-  co2Sensor.stopPeriodicMeasurement();
-  co2Sensor.reinit();
-  uint64_t serialNo = 0;
-  hasCo2 = co2Sensor.getSerialNumber(serialNo) == 0 && co2Sensor.startPeriodicMeasurement() == 0;
+  hasCo2 = initCo2();
   Serial.printf("[sensor] SCD4x %s\n", hasCo2 ? "OK (첫 값까지 약 5초)" : "없음 (I2C 0x62, VCC 3V3 확인)");
 }
 
@@ -102,6 +111,17 @@ Reading measure() {
       r.co2Ok = ppm > 0;
       r.co2Ppm = ppm;
     }
+    // 센서는 5초마다 값을 만드는데 10초 간격 측정에서 연속으로 없으면 멈춘 것이다 (전원이 흔들려 다시 켜진 경우 등)
+    co2Miss = r.co2Ok ? 0 : co2Miss + 1;
+    if (co2Miss >= CO2_MISS_LIMIT) {
+      Serial.printf("[sensor] SCD4x 값이 %d번 연속 없음, 다시 시작\n", CO2_MISS_LIMIT);
+      hasCo2 = initCo2();
+      Serial.printf("[sensor] SCD4x %s\n", hasCo2 ? "다시 시작함" : "응답 없음, 30초마다 다시 찾음");
+    }
+  } else if (millis() - lastCo2InitMs >= CO2_RETRY_MS) {
+    // 부팅 때 못 찾았거나 회복에 실패한 센서를 다시 찾는다 (나중에 꽂아도 잡힌다)
+    hasCo2 = initCo2();
+    if (hasCo2) Serial.println("[sensor] SCD4x 다시 찾음 (첫 값까지 약 5초)");
   }
   if (hasSht31) {
     float t = sht31.readTemperature();
@@ -171,6 +191,16 @@ void loop() {
     WiFi.disconnect();
     connectWifi();
   }
+
+#ifdef CO2_SELFTEST
+  // 회복 기능 시험용 빌드 (PLATFORMIO_BUILD_FLAGS=-DCO2_SELFTEST): 25초에 센서 측정을 멈춰 전원이 흔들린 상황을 만든다
+  static bool stopped = false;
+  if (!stopped && now > 25000) {
+    stopped = true;
+    co2Sensor.stopPeriodicMeasurement();
+    Serial.println("[test] SCD4x 측정을 멈춤 (회복 시험)");
+  }
+#endif
 
   if (now - lastMeasureMs >= MEASURE_INTERVAL_MS) {
     lastMeasureMs = now;
