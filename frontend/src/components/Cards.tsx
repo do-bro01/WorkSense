@@ -78,10 +78,33 @@ function signedPercent(ratio: number): string {
   return `${d > 0 ? '+' : ''}${d} %`
 }
 
+/** 대시보드 큰 글자용 짧은 자세 이름 */
+const NOW_LABELS: Record<string, string> = { good: '바른 자세', closer: '다가가기', neck_forward: '거북목', looking_down: '아래 보기' }
+const NOW_TONE: Record<string, string> = { good: 'good', closer: 'good', neck_forward: 'bad', looking_down: 'warn' }
+
+function clock(sec: number): string {
+  const s = Math.max(0, Math.round(sec))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** 경고 단계 한 줄: "거북목 0:45 이어짐 · 1:00에 BAD" */
+function stageText(p: ContextOut['posture']): string | null {
+  const streak = p.bad_streak_sec ?? 0
+  if (streak <= 0) return null
+  const name = NOW_LABELS[p.bad_kind ?? ''] ?? '나쁜 자세'
+  const head = `${name} ${clock(streak)} 이어짐`
+  if (p.state === 'bad' || p.bad_after_sec == null || p.warning_after_sec == null) return head
+  const next = p.state === 'warning' ? `${clock(p.bad_after_sec)}에 BAD` : `${clock(p.warning_after_sec)}에 WARNING`
+  return `${head} · ${next}`
+}
+
 export function PostureCard({ context }: { context: ContextOut }) {
   const p = context.posture
   const f = p.features
   const tone = toneOf(p.state)
+  // 학습한 모델이 있으면 큰 글자는 지금 자세(2초마다 바로 바뀜), 경고 단계는 그 아래 한 줄로 (2026-11-24)
+  const now = p.kind && p.state !== 'unknown' ? p.kind : null
+  const stage = stageText(p)
   const headTop = useTween(f?.head_top_ratio ?? null)
   // 머리 높이 계기: 기준선(30% 높이)에서 내려간 만큼 표시가 내려간다. 기준 +40%가 바닥
   const drop = headTop == null ? 0 : Math.max(-0.3, Math.min(0.4, headTop - 1))
@@ -93,10 +116,22 @@ export function PostureCard({ context }: { context: ContextOut }) {
       <Disconnected conn={context.connections.camera} what="카메라" replay={context.mode.replay_speed != null} />
       <div className="posture-body">
         <div>
-          {/* 상태가 바뀔 때마다 key가 바뀌어 한 번 반짝인다 */}
-          <p key={p.state} className={`state ${tone} flash`}>{label(p.state)}</p>
-          {/* 학습한 모델이 있으면 지금 자세 종류를 함께 보인다 */}
-          {p.kind && <p className="posture-kind">{CLASS_LABELS[p.bad_kind ?? p.kind]}</p>}
+          {now ? (
+            <>
+              <p key={now} className={`state ${NOW_TONE[now] ?? 'muted'} flash`}>{NOW_LABELS[now] ?? CLASS_LABELS[now]}</p>
+              <p className="posture-stage">
+                <span>경고 단계</span>
+                <span className={`chip ${tone}`}>{label(p.state)}</span>
+                {stage && <span className="stage-time">{stage}</span>}
+              </p>
+            </>
+          ) : (
+            <>
+              {/* 상태가 바뀔 때마다 key가 바뀌어 한 번 반짝인다 */}
+              <p key={p.state} className={`state ${tone} flash`}>{label(p.state)}</p>
+              {stage && <p className="posture-kind">{stage}</p>}
+            </>
+          )}
           <div style={{ marginTop: 12 }}>
             {/* 판정의 주 기준. 목을 빼거나 숙이면 머리가 화면에서 내려간다 */}
             <Row k="머리 내려감 (기준 대비)" v={f ? signedPercent(f.head_top_ratio) : '-'} />

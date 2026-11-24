@@ -187,3 +187,49 @@ def test_out_of_order_sample_is_ignored():
 def test_state_since_marks_last_change():
     tr = run([s(0)] + [s(t, "bad") for t in range(1, 40)])
     assert tr.since == T0 + timedelta(seconds=31)
+
+
+# ---------- BAD 1분, 경고 시간을 늘리면 BAD도 늘어남 (2026-11-24) ----------
+
+from dataclasses import replace  # noqa: E402
+
+RULE_1MIN = replace(RULE, bad_after_sec=60)
+
+
+def run_rule(rule, samples) -> PostureTracker:
+    tr = PostureTracker(rule)
+    for x in samples:
+        tr.update(x)
+    return tr
+
+
+def test_bad_after_one_minute():
+    assert run_rule(RULE_1MIN, [s(0)] + [s(t, "bad") for t in range(1, 62)]).state == "bad"
+    assert run_rule(RULE_1MIN, [s(0)] + [s(t, "bad") for t in range(1, 60)]).state == "warning"
+
+
+def test_longer_warning_setting_pushes_bad_to_twice_warning():
+    # 설정에서 경고를 1분으로 바꾸면 BAD는 2분 (1분 기준보다 경고가 늦어지지 않게)
+    rule = replace(RULE_1MIN, warning_after_sec=60)
+    assert run_rule(rule, [s(0)] + [s(t, "bad") for t in range(1, 62)]).state == "warning"
+    assert run_rule(rule, [s(0)] + [s(t, "bad") for t in range(1, 122)]).state == "bad"
+    assert PostureTracker(rule).bad_after_sec == 120
+    assert PostureTracker(RULE_1MIN).bad_after_sec == 60
+
+
+def test_bad_streak_seconds():
+    tr = run_rule(RULE_1MIN, [s(0)] + [s(t, "bad") for t in range(1, 46)])
+    assert tr.bad_streak_sec == 44  # 1초에 시작, 마지막 샘플 45초
+    tr.update(s(46))
+    tr.update(s(50))
+    assert tr.bad_streak_sec == 45, "바른 자세가 시작되면(46초) 시간은 멈추고, 10초 전에는 끊지 않는다"
+    tr.update(s(51, "bad"))
+    assert tr.bad_streak_sec == 50, "짧은 바른 자세 뒤 다시 나쁜 자세면 처음부터가 아니라 이어서 센다"
+    assert run_rule(RULE_1MIN, [s(0), s(1)]).bad_streak_sec == 0
+
+
+def test_config_bad_after_is_one_minute():
+    from backend.app.config import load_posture_rule
+
+    rule, _stale = load_posture_rule()
+    assert rule.bad_after_sec == 60

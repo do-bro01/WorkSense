@@ -40,6 +40,13 @@ class PostureMonitor:
         """마지막 샘플의 자세 종류 (모델이 있을 때)."""
         return None if self.is_stale(now) else self.tracker.kind
 
+    def bad_streak_sec(self, now: datetime) -> float:
+        return 0.0 if self.is_stale(now) else round(self.tracker.bad_streak_sec, 1)
+
+    def thresholds(self) -> tuple[float, float]:
+        """(WARNING, BAD)이 되는 나쁜 자세 시간(초)."""
+        return self.tracker.rule.warning_after_sec, self.tracker.bad_after_sec
+
     def bad_kind(self, now: datetime) -> str | None:
         """이어지는 나쁜 자세의 종류 (지금은 목 빼기 하나)."""
         return None if self.is_stale(now) else self.tracker.bad_kind
