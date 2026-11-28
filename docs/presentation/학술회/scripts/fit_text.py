@@ -1,6 +1,6 @@
 """맑은 고딕으로 바꾼 뒤 줄이 늘어나는 문단만 글자 크기를 줄여 원래 줄 수에 맞춘다.
 
-    uv run --no-project --with python-pptx --with pillow python docs/presentation/scripts/fit_text.py <원래 글꼴 pptx> <고칠 pptx>
+    uv run --no-project --with python-pptx --with pillow python docs/presentation/학술회/scripts/fit_text.py <원래 글꼴 pptx> <고칠 pptx>
 
 원래 글꼴(Apple SD Gothic Neo)로 잰 줄 수를 기준으로, 맑은 고딕 폭이 그 줄 수에 들어가도록 0.5pt 단위로 줄인다.
 글꼴 폭은 Mac PowerPoint에 들어 있는 맑은 고딕 파일로 잰다. 칸 크기와 위치, 애니메이션은 건드리지 않는다.

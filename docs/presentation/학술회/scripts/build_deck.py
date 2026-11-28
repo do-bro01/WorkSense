@@ -14,9 +14,9 @@ from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.util import Pt
 
-ROOT = Path(__file__).resolve().parents[3]
-SRC = ROOT / "docs/presentation/WorkSense_김도형.pptx"
-OUT = ROOT / "docs/presentation/05_WorkSense_20분버전.pptx"
+ROOT = Path(__file__).resolve().parents[4]
+SRC = ROOT / "docs/presentation/학술회/WorkSense_김도형.pptx"
+OUT = ROOT / "docs/presentation/학술회/05_WorkSense_20분버전.pptx"
 R = json.loads((ROOT / "docs/figures/model/results.json").read_text())
 X = json.loads((ROOT / "docs/figures/model/extra.json").read_text())
 TESTS = int(sys.argv[1]) if len(sys.argv) > 1 else 0

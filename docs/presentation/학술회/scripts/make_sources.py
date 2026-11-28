@@ -4,7 +4,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 R = json.loads((ROOT / "docs/figures/model/results.json").read_text())
 X = json.loads((ROOT / "docs/figures/model/extra.json").read_text())
 TESTS = int(sys.argv[1])
@@ -43,11 +43,11 @@ doc = f"""# 05_WorkSense 숫자 출처
 | 장 | 항목 | 값 | 출처 |
 | --- | --- | --- | --- |
 | 3, 8, 17 | 참가자 | {NP}명 (김도형 맥 {NMAC}명, 이동규 노트북 8명) | `data/dataset/` P1~P{NP} |
-| 8 | 학습 프레임 | {R['frames']:,} (지시와 다르게 찍힌 {NEXCL}구간 제외) | [자세모델_평가.md](../specs/자세모델_평가.md) |
-| 3, 11, 16, 18 | 나쁜 자세 F1, 5초 묶음 | {f2(full_w['bad_f1']['mean'])} ({pm(full_w['bad_f1'])}) | [자세모델_실험.md](../specs/자세모델_실험.md) 3절, 시드 3개 평균 |
+| 8 | 학습 프레임 | {R['frames']:,} (지시와 다르게 찍힌 {NEXCL}구간 제외) | [자세모델_평가.md](../../specs/자세모델_평가.md) |
+| 3, 11, 16, 18 | 나쁜 자세 F1, 5초 묶음 | {f2(full_w['bad_f1']['mean'])} ({pm(full_w['bad_f1'])}) | [자세모델_실험.md](../../specs/자세모델_실험.md) 3절, 시드 3개 평균 |
 | 16 | 나쁜 자세 F1, 프레임 단위 | {f2(full_f['bad_f1']['mean'])} ({pm(full_f['bad_f1'])}) | 자세모델_실험.md 3절 |
 | 11 | 신경망 4가지 정확도, macro-F1 | {full_f['accuracy']['mean'] * 100:.1f}%, {f2(full_f['macro_f1']['mean'])} | 자세모델_실험.md 3절 |
-| 3, 11 | 규칙 나쁜 자세 F1 | {f2(X['overall']['rule']['bad_f1'])} | [자세모델_추가평가.md](../specs/자세모델_추가평가.md) |
+| 3, 11 | 규칙 나쁜 자세 F1 | {f2(X['overall']['rule']['bad_f1'])} | [자세모델_추가평가.md](../../specs/자세모델_추가평가.md) |
 | 11 | 로지스틱 회귀 macro-F1 | {f2(X['overall']['lr']['macro_f1'])} | 자세모델_추가평가.md |
 | 11 그래프 | 전체 / 화면 각도 바꾼 구간 F1 (규칙, 로지스틱 회귀, 신경망) | {f2(X['overall']['rule']['bad_f1'])}/{f2(X['angle']['rule']['bad_f1'])}, {f2(X['overall']['lr']['bad_f1'])}/{f2(X['angle']['lr']['bad_f1'])}, {f2(X['overall']['mlp']['bad_f1'])}/{f2(X['angle']['mlp']['bad_f1'])} | 자세모델_추가평가.md (시드 1회) |
 | 3, 16, 18 | 필기(아래 보기)를 거북목으로 잘못 잡은 비율 | 규칙 {X['overall']['rule']['looking_down_false_alarm'] * 100:.0f}% → 신경망 {full_f['looking_down_false_alarm']['mean'] * 100:.1f}% | 규칙: 추가평가, 신경망: 실험 3절 |
@@ -82,5 +82,5 @@ doc = f"""# 05_WorkSense 숫자 출처
 - 1장 표지는 경고 문구 칸 대신 메인 화면 모형으로 바꿨다. "지금 상태" 칸의 판단 엔진 그림은 평소 상태(초록 점만)로, 실제 대시보드의 "판정 안정" 화면에서 캡처했다 (`docs/figures/engine_network_정상.png`). 7분 버전 오른쪽 위의 큰 그림은 사용자가 직접 넣은 것으로 원래 그림 그대로다.
 - 5장 CO2 센서는 MH-Z19C(UART, 5V)에서 실제로 쓴 SCD40·SCD41(I2C 0x62, 3.3V)로 고쳤다. 5장 사진은 11/18에 찍어 SCD 모듈이 없을 수 있다.
 """
-(ROOT / "docs/presentation/05_WorkSense_수치출처.md").write_text(doc, encoding="utf-8")
+(ROOT / "docs/presentation/학술회/05_WorkSense_수치출처.md").write_text(doc, encoding="utf-8")
 print("저장")

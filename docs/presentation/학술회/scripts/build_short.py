@@ -9,9 +9,9 @@ from pathlib import Path
 
 from pptx import Presentation
 
-ROOT = Path(__file__).resolve().parents[3]
-SRC = ROOT / "docs/presentation/05_WorkSense_20분버전.pptx"
-OUT = ROOT / "docs/presentation/05_WorkSense.pptx"
+ROOT = Path(__file__).resolve().parents[4]
+SRC = ROOT / "docs/presentation/학술회/05_WorkSense_20분버전.pptx"
+OUT = ROOT / "docs/presentation/학술회/05_WorkSense.pptx"
 R = json.loads((ROOT / "docs/figures/model/results.json").read_text())
 X = json.loads((ROOT / "docs/figures/model/extra.json").read_text())
 
