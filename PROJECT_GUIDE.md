@@ -546,6 +546,7 @@ WorkSense/
 | [docs/specs/자세분석_프로세스.md](docs/specs/자세분석_프로세스.md) | 자세 분석 프로세스 구현 명세 (이동규 담당) |
 | [docs/구매목록.md](docs/구매목록.md) | 부품, 배선, 납땜 |
 | [docs/기획서/보완점.md](docs/기획서/보완점.md) | v1 검토 의견 |
-| [docs/presentation/기획발표.md](docs/presentation/기획발표.md) | 기획 발표 자료 |
-| [docs/presentation/중간발표.md](docs/presentation/중간발표.md) | 중간 발표 자료 (Marp). 대본은 [중간발표_대본.md](docs/presentation/중간발표_대본.md), 같은 문장이 각 장의 메모에도 있다 |
+| [docs/presentation/README.md](docs/presentation/README.md) | 발표자료 폴더 안내 (학술회, 인공지능서비스개발2, 네트워크서비스) |
+| [docs/presentation/인공지능서비스개발2/기획발표.md](docs/presentation/인공지능서비스개발2/기획발표.md) | 기획 발표 자료 |
+| [docs/presentation/인공지능서비스개발2/중간발표.md](docs/presentation/인공지능서비스개발2/중간발표.md) | 중간 발표 자료 (Marp). 대본은 [중간발표_대본.md](docs/presentation/인공지능서비스개발2/중간발표_대본.md), 같은 문장이 각 장의 메모에도 있다 |
 | [docs/figures/](docs/figures/) | 그림 원본과 PNG |

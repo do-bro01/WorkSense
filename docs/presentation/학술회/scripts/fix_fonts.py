@@ -1,6 +1,6 @@
 """pptx 안의 맥 전용 글꼴을 PowerPoint 기본 글꼴로 바꾼다 (학술회 공지: 발표 PC에서 깨지지 않게 기본 폰트만).
 
-    python3 docs/presentation/scripts/fix_fonts.py docs/presentation/05_WorkSense.pptx [...]
+    python3 docs/presentation/학술회/scripts/fix_fonts.py docs/presentation/학술회/05_WorkSense.pptx [...]
 
 zip 안의 XML에서 글꼴 이름만 바꾸고 나머지(사진, 애니메이션, 차트)는 그대로 복사한다.
 - Apple SD Gothic Neo → 맑은 고딕 (Windows·Office 기본 한글 글꼴, Mac PowerPoint에도 들어 있음)
