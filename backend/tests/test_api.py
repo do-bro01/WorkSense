@@ -139,13 +139,13 @@ def post_posture(client, clock, features):
 def test_posture_state_goes_warning_then_bad(client, clock):
     post_posture(client, clock, GOOD_F)
     assert client.get("/api/context/current").json()["posture"]["state"] == "good"
-    for _ in range(31):  # 1초 간격 31초 (특징값 규칙상 나쁜 자세)
+    for _ in range(11):  # 1초 간격 11초 (특징값 규칙상 나쁜 자세). 기준: 10초 WARNING, 20초 BAD (2026-12-04)
         clock.advance(1)
         post_posture(client, clock, BAD_F)
     posture = client.get("/api/context/current").json()["posture"]
     assert posture["state"] == "warning"
     assert posture["since"] is not None
-    for _ in range(150):
+    for _ in range(170):
         clock.advance(1)
         post_posture(client, clock, BAD_F)
     posture = client.get("/api/context/current").json()["posture"]
@@ -166,7 +166,7 @@ def test_posture_becomes_unknown_when_samples_stop(client, clock):
 def test_posture_state_restored_after_restart(db_path, clock):
     first = TestClient(create_app(db_path=db_path, clock=clock))
     post_posture(first, clock, GOOD_F)
-    for _ in range(40):
+    for _ in range(15):  # 10초 WARNING ~ 20초 BAD 사이
         clock.advance(1)
         post_posture(first, clock, BAD_F)
     second = TestClient(create_app(db_path=db_path, clock=clock))

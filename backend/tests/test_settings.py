@@ -6,7 +6,7 @@ from backend.app.main import create_app
 from backend.tests.conftest import FakeClock
 from backend.tests.test_api import BAD_F, GOOD_F, post_posture
 
-DEFAULTS = {"posture_warning_after_sec": 30, "looking_down_caution_min": 20, "camera_mode": None, "camera_interval_sec": 10}
+DEFAULTS = {"posture_warning_after_sec": 10, "looking_down_caution_min": 20, "camera_mode": None, "camera_interval_sec": 10}
 
 
 def test_settings_default_from_yaml(client):
@@ -25,6 +25,12 @@ def test_settings_put_applies_to_tracker(client, clock):
         clock.advance(1)
         post_posture(client, clock, BAD_F)
     assert client.get("/api/context/current").json()["posture"]["state"] == "warning"
+
+
+def test_settings_accepts_10_seconds(client):
+    assert client.put("/api/settings", json=DEFAULTS | {"posture_warning_after_sec": 30}).status_code == 200
+    assert client.put("/api/settings", json=DEFAULTS | {"posture_warning_after_sec": 10}).status_code == 200
+    assert client.get("/api/settings").json()["posture_warning_after_sec"] == 10
 
 
 def test_settings_invalid_422(client):

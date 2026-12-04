@@ -53,12 +53,13 @@ def test_calibration_round_trip_without_shoulders(api, clock):
     assert got_id == new_id and got == face_only
 
 
-def test_head_down_becomes_warning_after_30s_and_recovers(api, clock):
+def test_head_down_becomes_warning_after_10s_and_recovers(api, clock):
+    # 기준 2026-12-04: 나쁜 자세 10초 WARNING, 20초 BAD
     cal_id = api.save_calibration(BASE, clock.now, duration_sec=30, sample_count=60)
     analyzer = Analyzer(cal_id, BASE, "continuous")
     stream(api, clock, analyzer, GOOD, 5)
     assert posture_state(api) == "good"
-    stream(api, clock, analyzer, HEAD_DOWN, 35)
+    stream(api, clock, analyzer, HEAD_DOWN, 15)
     assert posture_state(api) == "warning"
     stream(api, clock, analyzer, GOOD, 12)
     assert posture_state(api) == "good"

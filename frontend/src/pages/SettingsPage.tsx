@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { hhmm } from '../format'
 
 interface Settings {
-  posture_warning_after_sec: 30 | 60 | 120
+  posture_warning_after_sec: 10 | 30 | 60 | 120
   looking_down_caution_min: 10 | 20 | 30
   camera_mode: 'continuous' | 'interval' | null
   camera_interval_sec: 5 | 10 | 30
@@ -98,6 +98,7 @@ export function SettingsPage() {
           disabled={busy}
           onPick={(v) => save({ posture_warning_after_sec: v })}
           options={[
+            { value: 10, label: '10초' },
             { value: 30, label: '30초' },
             { value: 60, label: '1분' },
             { value: 120, label: '2분' },
