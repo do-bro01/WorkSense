@@ -129,7 +129,7 @@ def test_looking_down_survives_restart(tmp_path):
 def test_bad_kind_in_context(tmp_path):
     clock = FakeClock(T0)
     client = TestClient(create_app(db_path=tmp_path / "t.db", clock=clock))
-    post_samples(client, clock, [(sec, "neck_forward") for sec in range(0, 41, 10)])
+    post_samples(client, clock, [(sec, "neck_forward") for sec in range(0, 16, 5)])  # 15초: 10초 WARNING ~ 20초 BAD 사이
     p = client.get("/api/context/current").json()["posture"]
     assert p["state"] == "warning" and p["bad_kind"] == "neck_forward"
 

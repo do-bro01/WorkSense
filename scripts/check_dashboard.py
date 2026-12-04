@@ -8,7 +8,7 @@
 --control을 주면 회의 모드 버튼을 눌러 일시정지 표시를 확인하고 다시 시작으로 되돌린다.
 휴식 버튼도 눌러 휴식 표시를 확인하고 휴식 끝으로 되돌린다 (이슈 #24).
 --respond를 주면 권고가 나올 때까지 기다렸다가 "왜?"를 펼치고 "10분 뒤에"로 권고를 내린다.
---settings를 주면 설정 화면에서 경고 시간을 1분으로 바꿔 저장되는지 보고 30초로 되돌린다.
+--settings를 주면 설정 화면에서 경고 시간을 1분으로 바꿔 저장되는지 보고 기본값 10초로 되돌린다.
 """
 
 import argparse
@@ -94,14 +94,15 @@ def main() -> None:
         if args.settings:
             try:
                 page.get_by_role("link", name="설정").click()
-                page.get_by_role("radio", name="1분").click()
+                warn = page.get_by_role("radiogroup", name="나쁜 자세 경고까지")  # 카메라 간격에도 10초·30초가 있어 범위를 좁힌다
+                warn.get_by_role("radio", name="1분").click()
                 page.get_by_text("저장했습니다").wait_for(timeout=5_000)
                 saved = page.evaluate("() => fetch('/api/settings').then(r => r.json())")
                 if saved["posture_warning_after_sec"] != 60:
                     missing.append(f"설정 저장 ({saved})")
                 if args.screenshot:
                     page.screenshot(path=str(args.screenshot.with_stem(args.screenshot.stem + "_settings")), full_page=True)
-                page.get_by_role("radio", name="30초").click()
+                warn.get_by_role("radio", name="10초").click()
                 page.wait_for_timeout(500)
             except Exception as exc:
                 missing.append(f"설정 화면 ({exc.__class__.__name__})")

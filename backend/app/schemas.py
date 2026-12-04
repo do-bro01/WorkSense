@@ -460,7 +460,7 @@ class ControlOut(_Strict):
 class SettingsIn(_Strict):
     """설정 화면. 정해진 값만 받는다."""
 
-    posture_warning_after_sec: Literal[30, 60, 120] = Field(default=30, description="나쁜 자세가 이만큼 이어지면 WARNING")
+    posture_warning_after_sec: Literal[10, 30, 60, 120] = Field(default=10, description="나쁜 자세가 이만큼 이어지면 WARNING")
     looking_down_caution_min: Literal[10, 20, 30] = Field(default=20, description="아래 보기가 이만큼 이어지면 권고")
     camera_mode: CameraMode | None = Field(default=None, description="null이면 OS 기본값 (맥 계속 켜기, 윈도우 가끔 켜기)")
     camera_interval_sec: Literal[5, 10, 30] = Field(default=10, description="가끔 켜기 간격")

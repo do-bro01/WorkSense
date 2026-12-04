@@ -228,8 +228,15 @@ def test_bad_streak_seconds():
     assert run_rule(RULE_1MIN, [s(0), s(1)]).bad_streak_sec == 0
 
 
-def test_config_bad_after_is_one_minute():
+def test_config_warning_10s_bad_20s():
+    """2026-12-04 사용자 결정: 거북목 10초 WARNING, 20초 BAD."""
     from backend.app.config import load_posture_rule
 
     rule, _stale = load_posture_rule()
-    assert rule.bad_after_sec == 60
+    assert (rule.warning_after_sec, rule.bad_after_sec) == (10, 20)
+    tr = run_rule(rule, [s(0)] + [s(t, "bad") for t in range(1, 12)])
+    assert tr.state == "warning", "나쁜 자세 10초에 WARNING"
+    tr = run_rule(rule, [s(0)] + [s(t, "bad") for t in range(1, 22)])
+    assert tr.state == "bad", "나쁜 자세 20초에 BAD"
+    tr = run_rule(rule, [s(0)] + [s(t, "bad") for t in range(1, 10)])
+    assert tr.state == "good", "9초는 아직 GOOD"
